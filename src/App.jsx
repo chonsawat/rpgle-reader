@@ -213,6 +213,7 @@ export default function App() {
                         backgroundColor: backgroundColor,
                         padding: "2px",
                         borderRadius: "6px",
+                        fontWeight: marker ? "bold" : "normal",
                       }}
                     >
                       DBG{String(colorScope).padStart(3, "0")}
@@ -225,6 +226,7 @@ export default function App() {
                         flex: 1,
                         width: "100%",
                         height: "100%",
+                        fontWeight: marker ? "bold" : "normal",
                       }}
                     >
                       {text}
@@ -285,6 +287,7 @@ export default function App() {
                     style={{
                       ...styles.popupMeta,
                       backgroundColor: line.backgroundColor,
+                      fontWeight: line.marker ? "bold" : "normal",
                     }}
                   >
                     DBG{String(line.colorScope).padStart(3, "0")}
@@ -293,6 +296,7 @@ export default function App() {
                     style={{
                       ...styles.popupText,
                       backgroundColor: line.backgroundColor,
+                      fontWeight: line.marker ? "bold" : "normal",
                     }}
                   >
                     {line.text}
