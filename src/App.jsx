@@ -82,7 +82,11 @@ export default function App() {
       end++;
     popupLines = lineInfo
       .slice(start, end + 1)
-      .map((info, i) => ({ ...info, index: start + i }));
+      .map((info, i) => ({
+        ...info,
+        index: start + i,
+        popupColorScope: lineInfo[selectedLine.index].colorScope,
+      }));
   }
 
   // Close popup with the Escape key
@@ -173,7 +177,7 @@ export default function App() {
             <div style={styles.displayHeader}>
               <span>File Contents</span>
               <button
-                onClick={() => {
+                onDoubleClick={() => {
                   setFileText("");
                   setSelectedLine(null);
                 }}
@@ -189,7 +193,7 @@ export default function App() {
                 return (
                   <div
                     key={index}
-                    onClick={() => toggleLine(index)}
+                    onDoubleClick={() => toggleLine(index)}
                     title="Click to open this line's scope block in a popup"
                     style={{
                       ...styles.textArea,
@@ -264,45 +268,53 @@ export default function App() {
               </button>
             </div>
             <div style={styles.popupContent}>
-              {popupLines.map((line) => (
-                <div
-                  key={line.index}
-                  style={{
-                    ...styles.popupRow,
-                    outline:
-                      line.index === selectedLine.index
-                        ? "1.5px solid #0070f3"
-                        : "none",
-                  }}
-                >
+              {popupLines.map((line) => {
+                // console.log(String());
+                var markPopupCondition =
+                  line.popupColorScope === line.colorScope
+                    ? MARKER_COLOR
+                    : "transparent";
+
+                return (
                   <div
+                    key={line.index}
                     style={{
-                      ...styles.markerBar,
-                      backgroundColor: line.marker
-                        ? MARKER_COLOR
-                        : "transparent",
-                    }}
-                  />
-                  <pre
-                    style={{
-                      ...styles.popupMeta,
-                      backgroundColor: line.backgroundColor,
-                      fontWeight: line.marker ? "bold" : "normal",
+                      ...styles.popupRow,
+                      outline:
+                        line.index === selectedLine.index
+                          ? "0px solid #0070f3"
+                          : "none",
                     }}
                   >
-                    DBG{String(line.colorScope).padStart(3, "0")}
-                  </pre>
-                  <pre
-                    style={{
-                      ...styles.popupText,
-                      backgroundColor: line.backgroundColor,
-                      fontWeight: line.marker ? "bold" : "normal",
-                    }}
-                  >
-                    {line.text}
-                  </pre>
-                </div>
-              ))}
+                    <div
+                      style={{
+                        ...styles.markerBar,
+                        backgroundColor: line.marker
+                          ? markPopupCondition
+                          : "transparent",
+                      }}
+                    />
+                    <pre
+                      style={{
+                        ...styles.popupMeta,
+                        backgroundColor: line.backgroundColor,
+                        fontWeight: line.marker ? "bold" : "normal",
+                      }}
+                    >
+                      DBG{String(line.colorScope).padStart(3, "0")}
+                    </pre>
+                    <pre
+                      style={{
+                        ...styles.popupText,
+                        backgroundColor: line.backgroundColor,
+                        fontWeight: line.marker ? "bold" : "normal",
+                      }}
+                    >
+                      {line.text}
+                    </pre>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
