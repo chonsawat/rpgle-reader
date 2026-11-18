@@ -25,7 +25,8 @@ export default function App() {
         if (
           safeSubstrRune(operator, 0, 2) === "IF" ||
           safeSubstrRune(operator, 0, 2) === "DO" ||
-          safeSubstrRune(operator, 0, 2) === "FOR" ||
+          safeSubstrRune(operator, 0, 3) === "FOR" ||
+          safeSubstrRune(operator, 0, 7) === "MONITOR" ||
           safeSubstrRune(operator, 0, 6) === "SELECT"
         ) {
           scope += 1;
@@ -58,7 +59,7 @@ export default function App() {
   let popupLines = [];
   let popupBase = 0;
   if (selectedLine && lineInfo[selectedLine.index]) {
-    const base = Math.max(0, lineInfo[selectedLine.index].colorScope - 1);
+    const base = Math.max(0, lineInfo[selectedLine.index].colorScope);
     popupBase = base;
     let start = selectedLine.index;
     let end = selectedLine.index;
@@ -178,7 +179,7 @@ export default function App() {
                     alignItems: "center",
                     maxWidth: "100%",
                     cursor: "pointer",
-                    outline: isSelected ? "2px solid #0070f3" : "none",
+                    outline: isSelected ? "1px solid #0070f3" : "none",
                   }}
                 >
                   <pre
@@ -242,7 +243,7 @@ export default function App() {
                     ...styles.popupRow,
                     outline:
                       line.index === selectedLine.index
-                        ? "3px solid #0070f3"
+                        ? "1.5px solid #0070f3"
                         : "none",
                   }}
                 >
@@ -419,16 +420,17 @@ const styles = {
     display: "flex",
     gap: "0.75rem",
     alignItems: "stretch", // badge and text fill the full row height
-    padding: "1px 4px",
+    padding: "0px 4px",
     width: "max-content", // grow with the longest line so it can scroll sideways
     minWidth: "100%",
     boxSizing: "border-box",
+    borderRadius: "6px"
   },
   // Same look as the DBGxxx badge in the main container
   popupMeta: {
     flexShrink: 0,
     margin: 0,
-    padding: "2px",
+    padding: "1px",
     borderRadius: "6px",
     fontFamily: "courier new",
     fontSize: "0.95rem",
