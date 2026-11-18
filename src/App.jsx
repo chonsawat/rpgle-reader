@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { safeSubstrRune } from "./utils/rpgle";
 
+// Colour of the little circle shown before the DBGxxx box
+const MARKER_COLOR = "#db2373";
+
 export default function App() {
   const [fileText, setFileText] = useState("");
   const [fileName, setFileName] = useState("");
@@ -18,6 +21,7 @@ export default function App() {
     var operator;
     var colorScope = scope;
     var text = textline.toUpperCase();
+    var marker = false; // true for IF / ELSE / END lines (cursor bar)
 
     if (text.length > 25 && text.length > 6) {
       if (safeSubstrRune(text, 6, 1) !== "*") {
@@ -29,8 +33,17 @@ export default function App() {
           safeSubstrRune(operator, 0, 7) === "MONITOR" ||
           safeSubstrRune(operator, 0, 6) === "SELECT"
         ) {
+          marker = true;
           scope += 1;
           colorScope = scope;
+        }
+
+        if (
+          safeSubstrRune(operator, 0, 4) === "ELSE" ||
+          safeSubstrRune(operator, 0, 4) === "WHEN" ||
+          safeSubstrRune(operator, 0, 5) === "OTHER"
+        ) {
+          marker = true;
         }
 
         if (
@@ -38,6 +51,7 @@ export default function App() {
           safeSubstrRune(operator, 0, 5) !== "ENDSR" &&
           safeSubstrRune(operator, 0, 5) !== "ENDCS"
         ) {
+          marker = true;
           scope -= 1;
           colorScope = scope + 1;
         }
@@ -50,7 +64,7 @@ export default function App() {
     var backgroundColor =
       colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, ${alpha})` : "";
 
-    return { text, colorScope, backgroundColor };
+    return { text, colorScope, backgroundColor, marker };
   });
 
   // Lines shown in the popup: the contiguous block around the clicked line
@@ -83,7 +97,9 @@ export default function App() {
 
   // Click a line: open popup; click the same line again: close it
   const toggleLine = (index) => {
-    setSelectedLine((prev) => (prev && prev.index === index ? null : { index }));
+    setSelectedLine((prev) =>
+      prev && prev.index === index ? null : { index },
+    );
   };
 
   const handleFileUpload = (event) => {
@@ -98,7 +114,8 @@ export default function App() {
     if (!file) return;
 
     // Optional safety check: Ensure it's a plain text file format
-    const allowedExtensions = /(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i;
+    const allowedExtensions =
+      /(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i;
     if (!allowedExtensions.exec(file.name)) {
       setError(
         "Please upload a text-based file (.txt, .md, .json, .csv, .log, .rpgle)",
@@ -165,48 +182,57 @@ export default function App() {
                 Clear
               </button>
             </div>
-            {lineInfo.map(({ text, colorScope, backgroundColor }, index) => {
-              const isSelected = selectedLine && selectedLine.index === index;
+            {lineInfo.map(
+              ({ text, colorScope, backgroundColor, marker }, index) => {
+                const isSelected = selectedLine && selectedLine.index === index;
 
-              return (
-                <div
-                  key={index}
-                  onClick={() => toggleLine(index)}
-                  title="Click to open this line's scope block in a popup"
-                  style={{
-                    ...styles.textArea,
-                    display: "flex",
-                    alignItems: "center",
-                    maxWidth: "100%",
-                    cursor: "pointer",
-                    outline: isSelected ? "1px solid #0070f3" : "none",
-                  }}
-                >
-                  <pre
+                return (
+                  <div
+                    key={index}
+                    onClick={() => toggleLine(index)}
+                    title="Click to open this line's scope block in a popup"
                     style={{
                       ...styles.textArea,
-                      backgroundColor: backgroundColor,
-                      padding: "2px",
-                      borderRadius: "6px",
+                      display: "flex",
+                      alignItems: "center",
+                      maxWidth: "100%",
+                      cursor: "pointer",
+                      outline: isSelected ? "1px solid #0070f3" : "none",
                     }}
                   >
-                    DBG{String(colorScope).padStart(3, "0")}
-                  </pre>
-                  <pre
-                    style={{
-                      ...styles.textArea,
-                      backgroundColor: backgroundColor,
-                      padding: "2px",
-                      flex: 1,
-                      width: "100%",
-                      height: "100%",
-                    }}
-                  >
-                    {text}
-                  </pre>
-                </div>
-              );
-            })}
+                    <div
+                      style={{
+                        ...styles.markerBar,
+                        marginLeft: "1rem",
+                        backgroundColor: marker ? MARKER_COLOR : "transparent",
+                      }}
+                    />
+                    <pre
+                      style={{
+                        ...styles.textArea,
+                        backgroundColor: backgroundColor,
+                        padding: "2px",
+                        borderRadius: "6px",
+                      }}
+                    >
+                      DBG{String(colorScope).padStart(3, "0")}
+                    </pre>
+                    <pre
+                      style={{
+                        ...styles.textArea,
+                        backgroundColor: backgroundColor,
+                        padding: "2px",
+                        flex: 1,
+                        width: "100%",
+                        height: "100%",
+                      }}
+                    >
+                      {text}
+                    </pre>
+                  </div>
+                );
+              },
+            )}
           </div>
         )}
       </main>
@@ -223,8 +249,8 @@ export default function App() {
             <div style={styles.popupHeader}>
               <span>
                 DBG
-                {String(popupBase).padStart(3, "0")}
-                {" "}or higher · {popupLines.length} line
+                {String(popupBase).padStart(3, "0")} or higher ·{" "}
+                {popupLines.length} line
                 {popupLines.length === 1 ? "" : "s"}
               </span>
               <button
@@ -247,6 +273,14 @@ export default function App() {
                         : "none",
                   }}
                 >
+                  <div
+                    style={{
+                      ...styles.markerBar,
+                      backgroundColor: line.marker
+                        ? MARKER_COLOR
+                        : "transparent",
+                    }}
+                  />
                   <pre
                     style={{
                       ...styles.popupMeta,
@@ -370,6 +404,15 @@ const styles = {
     maxHeight: "500px",
   },
 
+  // Little circle shown before the DBGxxx box on marked lines
+  markerBar: {
+    width: "10px",
+    height: "10px",
+    flexShrink: 0,
+    alignSelf: "center",
+    borderRadius: "50%",
+  },
+
   // ---- Popup ----
   overlay: {
     position: "fixed",
@@ -424,7 +467,7 @@ const styles = {
     width: "max-content", // grow with the longest line so it can scroll sideways
     minWidth: "100%",
     boxSizing: "border-box",
-    borderRadius: "6px"
+    borderRadius: "6px",
   },
   // Same look as the DBGxxx badge in the main container
   popupMeta: {
