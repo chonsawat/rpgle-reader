@@ -5,14 +5,70 @@ export default function App() {
   const [fileText, setFileText] = useState("");
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
-  // Currently opened line in the popup: { index, text, scope } or null
+  // Currently clicked line: { index } or null
   const [selectedLine, setSelectedLine] = useState(null);
 
   var fileTextData = [];
   if (fileText) {
     fileTextData = fileText.split("\n");
   }
+  // Per-line info: uppercased text, scope level and background colour
   var scope = 0;
+  const lineInfo = fileTextData.map((textline) => {
+    var operator;
+    var colorScope = scope;
+    var text = textline.toUpperCase();
+
+    if (text.length > 25 && text.length > 6) {
+      if (safeSubstrRune(text, 6, 1) !== "*") {
+        operator = safeSubstrRune(text, 25, 10).trim();
+        if (
+          safeSubstrRune(operator, 0, 2) === "IF" ||
+          safeSubstrRune(operator, 0, 2) === "DO" ||
+          safeSubstrRune(operator, 0, 2) === "FOR" ||
+          safeSubstrRune(operator, 0, 6) === "SELECT"
+        ) {
+          scope += 1;
+          colorScope = scope;
+        }
+
+        if (
+          safeSubstrRune(operator, 0, 3) === "END" &&
+          safeSubstrRune(operator, 0, 5) !== "ENDSR" &&
+          safeSubstrRune(operator, 0, 5) !== "ENDCS"
+        ) {
+          scope -= 1;
+          colorScope = scope + 1;
+        }
+      }
+    }
+
+    var alpha = 0.6;
+    var color = 255 - ((colorScope % 17) + 1) * 15;
+    var shift = 250 - Math.floor(colorScope / 17) * 50;
+    var backgroundColor =
+      colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, ${alpha})` : "";
+
+    return { text, colorScope, backgroundColor };
+  });
+
+  // Lines shown in the popup: the contiguous block around the clicked line
+  // whose scope level is the same as, or higher than, the clicked line's scope - 1.
+  // The popup goes one scope level up from the clicked line (clicked scope - 1).
+  let popupLines = [];
+  let popupBase = 0;
+  if (selectedLine && lineInfo[selectedLine.index]) {
+    const base = Math.max(0, lineInfo[selectedLine.index].colorScope - 1);
+    popupBase = base;
+    let start = selectedLine.index;
+    let end = selectedLine.index;
+    while (start > 0 && lineInfo[start - 1].colorScope >= base) start--;
+    while (end < lineInfo.length - 1 && lineInfo[end + 1].colorScope >= base)
+      end++;
+    popupLines = lineInfo
+      .slice(start, end + 1)
+      .map((info, i) => ({ ...info, index: start + i }));
+  }
 
   // Close popup with the Escape key
   useEffect(() => {
@@ -25,10 +81,8 @@ export default function App() {
   }, [selectedLine]);
 
   // Click a line: open popup; click the same line again: close it
-  const toggleLine = (index, text, colorScope) => {
-    setSelectedLine((prev) =>
-      prev && prev.index === index ? null : { index, text, scope: colorScope },
-    );
+  const toggleLine = (index) => {
+    setSelectedLine((prev) => (prev && prev.index === index ? null : { index }));
   };
 
   const handleFileUpload = (event) => {
@@ -110,49 +164,14 @@ export default function App() {
                 Clear
               </button>
             </div>
-            {fileTextData.map((textline, index) => {
-              var operator;
-              var colorScope = scope;
-              var text = textline.toUpperCase();
-
-              if (text.length > 25 && text.length > 6) {
-                if (safeSubstrRune(text, 6, 1) !== "*") {
-                  operator = safeSubstrRune(text, 25, 10).trim();
-                  if (
-                    safeSubstrRune(operator, 0, 2) === "IF" ||
-                    safeSubstrRune(operator, 0, 2) === "DO" ||
-                    safeSubstrRune(operator, 0, 6) === "SELECT"
-                  ) {
-                    scope += 1;
-                    colorScope = scope;
-                  }
-
-                  if (
-                    safeSubstrRune(operator, 0, 3) === "END" &&
-                    safeSubstrRune(operator, 0, 5) !== "ENDSR" &&
-                    safeSubstrRune(operator, 0, 5) !== "ENDCS"
-                  ) {
-                    scope -= 1;
-                    colorScope = scope + 1;
-                  }
-                }
-              }
-
-              var alpha = 0.6;
-              var color = 255 - ((colorScope % 17) + 1) * 15;
-              var shift = 250 - Math.floor(colorScope / 17) * 50;
-              var backgroundColor =
-                colorScope !== 0
-                  ? `rgba(${color}, ${color}, ${shift}, ${alpha})`
-                  : "";
-
+            {lineInfo.map(({ text, colorScope, backgroundColor }, index) => {
               const isSelected = selectedLine && selectedLine.index === index;
 
               return (
                 <div
                   key={index}
-                  onClick={() => toggleLine(index, text, colorScope)}
-                  title="Click to open this line in a popup"
+                  onClick={() => toggleLine(index)}
+                  title="Click to open this line's scope block in a popup"
                   style={{
                     ...styles.textArea,
                     display: "flex",
@@ -191,7 +210,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Popup window: 800px x 600px, shows the clicked line's text */}
+      {/* Popup window: 1200px x 800px, shows the clicked line's scope block */}
       {selectedLine && (
         <div style={styles.overlay} onClick={() => setSelectedLine(null)}>
           <div
@@ -202,8 +221,10 @@ export default function App() {
           >
             <div style={styles.popupHeader}>
               <span>
-                Line {selectedLine.index + 1} · Scope{" "}
-                {String(selectedLine.scope).padStart(3, "0")}
+                DBG
+                {String(popupBase).padStart(3, "0")}
+                {" "}or higher · {popupLines.length} line
+                {popupLines.length === 1 ? "" : "s"}
               </span>
               <button
                 onClick={() => setSelectedLine(null)}
@@ -214,7 +235,35 @@ export default function App() {
               </button>
             </div>
             <div style={styles.popupContent}>
-              <pre style={styles.popupText}>{selectedLine.text}</pre>
+              {popupLines.map((line) => (
+                <div
+                  key={line.index}
+                  style={{
+                    ...styles.popupRow,
+                    outline:
+                      line.index === selectedLine.index
+                        ? "3px solid #0070f3"
+                        : "none",
+                  }}
+                >
+                  <pre
+                    style={{
+                      ...styles.popupMeta,
+                      backgroundColor: line.backgroundColor,
+                    }}
+                  >
+                    DBG{String(line.colorScope).padStart(3, "0")}
+                  </pre>
+                  <pre
+                    style={{
+                      ...styles.popupText,
+                      backgroundColor: line.backgroundColor,
+                    }}
+                  >
+                    {line.text}
+                  </pre>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -331,8 +380,10 @@ const styles = {
     zIndex: 1000,
   },
   popup: {
-    width: "800px",
-    height: "600px",
+    fontFamily: "system-ui, -apple-system, sans-serif",
+    color: "#333",
+    width: "1200px",
+    height: "800px",
     maxWidth: "95vw", // keep it usable on small screens
     maxHeight: "95vh",
     display: "flex",
@@ -362,14 +413,35 @@ const styles = {
   popupContent: {
     flex: 1,
     overflow: "auto",
-    padding: "1rem",
+    padding: "2rem 1rem",
+  },
+  popupRow: {
+    display: "flex",
+    gap: "0.75rem",
+    alignItems: "stretch", // badge and text fill the full row height
+    padding: "1px 4px",
+    width: "max-content", // grow with the longest line so it can scroll sideways
+    minWidth: "100%",
+    boxSizing: "border-box",
+  },
+  // Same look as the DBGxxx badge in the main container
+  popupMeta: {
+    flexShrink: 0,
+    margin: 0,
+    padding: "2px",
+    borderRadius: "6px",
+    fontFamily: "courier new",
+    fontSize: "0.95rem",
+    lineHeight: "1.5",
+    whiteSpace: "pre",
   },
   popupText: {
     margin: 0,
+    flex: 1,
     fontFamily: "courier new",
-    fontSize: "1rem",
+    fontSize: "0.95rem",
     lineHeight: "1.5",
-    whiteSpace: "pre-wrap",
-    wordBreak: "break-word",
+    whiteSpace: "pre",
+    wordBreak: "normal",
   },
 };
