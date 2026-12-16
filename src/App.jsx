@@ -230,7 +230,9 @@ export default function App() {
                 return (
                   <div
                     key={index}
+                    tabIndex={0}
                     onClick={(e) => { if (e.ctrlKey) toggleLine(index); }}
+                    onKeyDown={(e) => { if (e.key === "f" || e.key === "F" || e.key === "ด" || e.key === "โ") { toggleLine(index); } }}
                     title="Click to open this line's scope block in a popup"
                     style={{
                       ...styles.textArea,
