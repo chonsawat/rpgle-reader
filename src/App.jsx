@@ -84,7 +84,10 @@ export default function App() {
     var backgroundColor =
       colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, ${alpha})` : "";
 
-    return { text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor };
+    var lineSubRoutineColor = subRoutineColor || subRoutineEndColor;
+    subRoutineEndColor = "";
+
+    return { text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor: lineSubRoutineColor };
   });
 
   // Lines shown in the popup: the contiguous block around the clicked line
@@ -106,6 +109,7 @@ export default function App() {
         ...info,
         index: start + i,
         popupColorScope: lineInfo[selectedLine.index].colorScope,
+        popupSubRoutine: lineInfo[selectedLine.index].subRoutineName
       }));
   }
 
@@ -230,10 +234,7 @@ export default function App() {
                         ...styles.subRoutineBar,
                         backgroundColor: subRoutineColor || "transparent",
                         borderRadius: subRoutineColor ? "0px" : "50%",
-                        // position: subRoutineColor ? "absolute" : "relative",
-                        // pointerEvents: "none",
                       }}>
-                      {/* <p>C</p> */}
                     </div>
                     <div
                       style={{
@@ -289,6 +290,7 @@ export default function App() {
                 {String(popupBase).padStart(3, "0")} or higher ·{" "}
                 {popupLines.length} line
                 {popupLines.length === 1 ? "" : "s"}
+                {popupLines[0].popupSubRoutine ? ` | ${popupLines[0].popupSubRoutine}` : " | Main"}
               </span>
               <button
                 onClick={() => setSelectedLine(null)}
@@ -323,10 +325,7 @@ export default function App() {
                         ...styles.subRoutineBar,
                         backgroundColor: subRoutineColor || "transparent",
                         borderRadius: subRoutineColor ? "0px" : "50%",
-                        // position: subRoutineColor ? "absolute" : "relative",
-                        // pointerEvents: "none",
                       }}>
-                      {/* <p>x</p> */}
                     </div>
                     <div
                       style={{
