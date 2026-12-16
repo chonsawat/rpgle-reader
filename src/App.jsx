@@ -4,6 +4,11 @@ import { safeSubstrRune } from "./utils/rpgle";
 // Colour of the little circle shown before the DBGxxx box
 const MARKER_COLOR = "#db2373";
 
+function randomColor() {
+  const h = Math.floor(Math.random() * 360);
+  return `hsl(${h}, 70%, 45%)`;
+}
+
 export default function App() {
   const [fileText, setFileText] = useState("");
   const [fileName, setFileName] = useState("");
@@ -17,6 +22,9 @@ export default function App() {
   }
   // Per-line info: uppercased text, scope level and background colour
   var scope = 0;
+  var subRoutineName = "";
+  var subRoutineColor = "";
+  var subRoutineEndColor = "";
   const lineInfo = fileTextData.map((textline) => {
     var operator;
     var colorScope = scope;
@@ -55,6 +63,18 @@ export default function App() {
           scope -= 1;
           colorScope = scope + 1;
         }
+
+        // Sub Routine Name
+        if (safeSubstrRune(operator, 0, 5) === "BEGSR") {
+          subRoutineName = safeSubstrRune(text, 7, 10).trim();
+          subRoutineColor = randomColor();
+        }
+
+        if (safeSubstrRune(operator, 0, 5) === "ENDSR") {
+          subRoutineEndColor = subRoutineColor;
+          subRoutineName = "";
+          subRoutineColor = "";
+        }
       }
     }
 
@@ -64,7 +84,7 @@ export default function App() {
     var backgroundColor =
       colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, ${alpha})` : "";
 
-    return { text, colorScope, backgroundColor, marker };
+    return { text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor };
   });
 
   // Lines shown in the popup: the contiguous block around the clicked line
@@ -187,7 +207,7 @@ export default function App() {
               </button>
             </div>
             {lineInfo.map(
-              ({ text, colorScope, backgroundColor, marker }, index) => {
+              ({ text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor }, index) => {
                 const isSelected = selectedLine && selectedLine.index === index;
 
                 return (
@@ -204,6 +224,17 @@ export default function App() {
                       outline: isSelected ? "1px solid #0070f3" : "none",
                     }}
                   >
+                    <div
+                      className="subroutineMarker"
+                      style={{
+                        ...styles.subRoutineBar,
+                        backgroundColor: subRoutineColor || "transparent",
+                        borderRadius: subRoutineColor ? "0px" : "50%",
+                        // position: subRoutineColor ? "absolute" : "relative",
+                        // pointerEvents: "none",
+                      }}>
+                      {/* <p>C</p> */}
+                    </div>
                     <div
                       style={{
                         ...styles.markerBar,
@@ -286,6 +317,17 @@ export default function App() {
                           : "none",
                     }}
                   >
+                    <div
+                      className="subroutineMarker"
+                      style={{
+                        ...styles.subRoutineBar,
+                        backgroundColor: subRoutineColor || "transparent",
+                        borderRadius: subRoutineColor ? "0px" : "50%",
+                        // position: subRoutineColor ? "absolute" : "relative",
+                        // pointerEvents: "none",
+                      }}>
+                      {/* <p>x</p> */}
+                    </div>
                     <div
                       style={{
                         ...styles.markerBar,
@@ -424,6 +466,15 @@ const styles = {
   markerBar: {
     width: "10px",
     height: "10px",
+    flexShrink: 0,
+    alignSelf: "center",
+    borderRadius: "50%",
+  },
+
+  // Little circle shown before the DBGxxx box on marked lines
+  subRoutineBar: {
+    width: "5px",
+    height: "26.797px",
     flexShrink: 0,
     alignSelf: "center",
     borderRadius: "50%",
