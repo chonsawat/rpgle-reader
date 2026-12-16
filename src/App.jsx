@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { safeSubstrRune } from "./utils/rpgle";
 
 // Colour of the little circle shown before the DBGxxx box
@@ -16,16 +16,14 @@ export default function App() {
   // Currently clicked line: { index } or null
   const [selectedLine, setSelectedLine] = useState(null);
 
-  var fileTextData = [];
-  if (fileText) {
-    fileTextData = fileText.split("\n");
-  }
   // Per-line info: uppercased text, scope level and background colour
-  var scope = 0;
-  var subRoutineName = "";
-  var subRoutineColor = "";
-  var subRoutineEndColor = "";
-  const lineInfo = fileTextData.map((textline) => {
+  const lineInfo = useMemo(() => {
+    var fileTextData = fileText ? fileText.split("\n") : [];
+    let scope = 0;
+    var subRoutineName = "";
+    var subRoutineColor = "";
+    var subRoutineEndColor = "";
+    return fileTextData.map((textline) => {
     var operator;
     var colorScope = scope;
     var text = textline.toUpperCase();
@@ -87,8 +85,9 @@ export default function App() {
     var lineSubRoutineColor = subRoutineColor || subRoutineEndColor;
     subRoutineEndColor = "";
 
-    return { text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor: lineSubRoutineColor };
-  });
+      return { text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor: lineSubRoutineColor };
+    });
+  }, [fileText]);
 
   // Lines shown in the popup: the contiguous block around the clicked line
   // whose scope level is the same as, or higher than, the clicked line's scope - 1.
@@ -323,8 +322,8 @@ export default function App() {
                       className="subroutineMarker"
                       style={{
                         ...styles.subRoutineBar,
-                        backgroundColor: subRoutineColor || "transparent",
-                        borderRadius: subRoutineColor ? "0px" : "50%",
+                        backgroundColor: line.subRoutineColor || "transparent",
+                        borderRadius: line.subRoutineColor ? "0px" : "50%",
                       }}>
                     </div>
                     <div
