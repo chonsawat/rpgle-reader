@@ -15,6 +15,7 @@ export default function App() {
   const [error, setError] = useState("");
   // Currently clicked line: { index } or null
   const [selectedLine, setSelectedLine] = useState(null);
+  const [ctrlHeld, setCtrlHeld] = useState(false);
 
   // Per-line info: uppercased text, scope level and background colour
   const lineInfo = useMemo(() => {
@@ -112,15 +113,22 @@ export default function App() {
       }));
   }
 
-  // Close popup with the Escape key
+  // Close popup with Escape key; track Ctrl held state
   useEffect(() => {
-    if (!selectedLine) return;
     const onKeyDown = (e) => {
       if (e.key === "Escape") setSelectedLine(null);
+      if (e.key === "Control") setCtrlHeld(true);
+    };
+    const onKeyUp = (e) => {
+      if (e.key === "Control") setCtrlHeld(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedLine]);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, []);
 
   // Lock background scrolling
   useEffect(() => {
@@ -222,14 +230,14 @@ export default function App() {
                 return (
                   <div
                     key={index}
-                    onDoubleClick={() => toggleLine(index)}
+                    onClick={(e) => { if (e.ctrlKey) toggleLine(index); }}
                     title="Click to open this line's scope block in a popup"
                     style={{
                       ...styles.textArea,
                       display: "flex",
                       alignItems: "center",
                       maxWidth: "100%",
-                      cursor: "pointer",
+                      cursor: ctrlHeld ? "pointer" : "default",
                       outline: isSelected ? "1px solid #0070f3" : "none",
                     }}
                   >

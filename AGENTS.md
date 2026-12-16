@@ -2,11 +2,6 @@
 
 This file provides guidance to agents when working with code in this repository.
 
-## Critical: .bobignore blocks all native file tools
-
-`.bobignore` contains `*` — Bob's `read_file`, `write_file`, `apply_diff`, etc. are ALL blocked.
-Use `execute_command` with PowerShell for every file operation (read, write, search).
-
 ## Stack
 
 React 19 + Vite 8, plain JS/JSX (no TypeScript). `"type": "module"` in `package.json`.
@@ -27,7 +22,6 @@ No test framework is configured.
 - `src/App.jsx` — single component, all logic and UI; inline `styles` object (no CSS modules/Tailwind)
 - `src/utils/rpgle.js` — ES module with `safeSubstrRune`, `unique`, `pad3`
 - `src/convert.js` — standalone CJS Node script (`require`); **not part of the Vite bundle** despite sitting in `src/`
-- `claude/rpgle-viewer-skill-and-memory.md` — hand-maintained session memory with full parsing rules; read this before changing scope logic
 
 ## Non-obvious patterns
 
