@@ -24,66 +24,66 @@ export default function App() {
     var subRoutineColor = "";
     var subRoutineEndColor = "";
     return fileTextData.map((textline) => {
-    var operator;
-    var colorScope = scope;
-    var text = textline.toUpperCase();
-    var marker = false; // true for IF / ELSE / END lines (cursor bar)
+      var operator;
+      var colorScope = scope;
+      var text = textline.toUpperCase();
+      var marker = false; // true for IF / ELSE / END lines (cursor bar)
 
-    if (text.length > 25 && text.length > 6) {
-      if (safeSubstrRune(text, 6, 1) !== "*") {
-        operator = safeSubstrRune(text, 25, 10).trim();
-        if (
-          safeSubstrRune(operator, 0, 2) === "IF" ||
-          safeSubstrRune(operator, 0, 2) === "DO" ||
-          safeSubstrRune(operator, 0, 3) === "FOR" ||
-          safeSubstrRune(operator, 0, 7) === "MONITOR" ||
-          safeSubstrRune(operator, 0, 6) === "SELECT"
-        ) {
-          marker = true;
-          scope += 1;
-          colorScope = scope;
-        }
+      if (text.length > 25 && text.length > 6) {
+        if (safeSubstrRune(text, 6, 1) !== "*") {
+          operator = safeSubstrRune(text, 25, 10).trim();
+          if (
+            safeSubstrRune(operator, 0, 2) === "IF" ||
+            safeSubstrRune(operator, 0, 2) === "DO" ||
+            safeSubstrRune(operator, 0, 3) === "FOR" ||
+            safeSubstrRune(operator, 0, 7) === "MONITOR" ||
+            safeSubstrRune(operator, 0, 6) === "SELECT"
+          ) {
+            marker = true;
+            scope += 1;
+            colorScope = scope;
+          }
 
-        if (
-          safeSubstrRune(operator, 0, 4) === "ELSE" ||
-          safeSubstrRune(operator, 0, 4) === "WHEN" ||
-          safeSubstrRune(operator, 0, 5) === "OTHER"
-        ) {
-          marker = true;
-        }
+          if (
+            safeSubstrRune(operator, 0, 4) === "ELSE" ||
+            safeSubstrRune(operator, 0, 4) === "WHEN" ||
+            safeSubstrRune(operator, 0, 5) === "OTHER"
+          ) {
+            marker = true;
+          }
 
-        if (
-          safeSubstrRune(operator, 0, 3) === "END" &&
-          safeSubstrRune(operator, 0, 5) !== "ENDSR" &&
-          safeSubstrRune(operator, 0, 5) !== "ENDCS"
-        ) {
-          marker = true;
-          scope -= 1;
-          colorScope = scope + 1;
-        }
+          if (
+            safeSubstrRune(operator, 0, 3) === "END" &&
+            safeSubstrRune(operator, 0, 5) !== "ENDSR" &&
+            safeSubstrRune(operator, 0, 5) !== "ENDCS"
+          ) {
+            marker = true;
+            scope -= 1;
+            colorScope = scope + 1;
+          }
 
-        // Sub Routine Name
-        if (safeSubstrRune(operator, 0, 5) === "BEGSR") {
-          subRoutineName = safeSubstrRune(text, 12, 10).trim();
-          subRoutineColor = randomColor();
-        }
+          // Sub Routine Name
+          if (safeSubstrRune(operator, 0, 5) === "BEGSR") {
+            subRoutineName = safeSubstrRune(text, 12, 10).trim();
+            subRoutineColor = randomColor();
+          }
 
-        if (safeSubstrRune(operator, 0, 5) === "ENDSR") {
-          subRoutineEndColor = subRoutineColor;
-          subRoutineName = "";
-          subRoutineColor = "";
+          if (safeSubstrRune(operator, 0, 5) === "ENDSR") {
+            subRoutineEndColor = subRoutineColor;
+            subRoutineName = "";
+            subRoutineColor = "";
+          }
         }
       }
-    }
 
-    var alpha = 0.6;
-    var color = 255 - ((colorScope % 17) + 1) * 15;
-    var shift = 250 - Math.floor(colorScope / 17) * 50;
-    var backgroundColor =
-      colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, ${alpha})` : "";
+      var alpha = 0.6;
+      var color = 255 - ((colorScope % 17) + 1) * 15;
+      var shift = 250 - Math.floor(colorScope / 17) * 50;
+      var backgroundColor =
+        colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, ${alpha})` : "";
 
-    var lineSubRoutineColor = subRoutineColor || subRoutineEndColor;
-    subRoutineEndColor = "";
+      var lineSubRoutineColor = subRoutineColor || subRoutineEndColor;
+      subRoutineEndColor = "";
 
       return { text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor: lineSubRoutineColor };
     });
@@ -120,6 +120,12 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedLine]);
+
+  // Lock background scrolling
+  useEffect(() => {
+    document.body.style.overflow = selectedLine ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
   }, [selectedLine]);
 
   // Click a line: open popup; click the same line again: close it
