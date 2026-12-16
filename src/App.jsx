@@ -66,7 +66,7 @@ export default function App() {
 
         // Sub Routine Name
         if (safeSubstrRune(operator, 0, 5) === "BEGSR") {
-          subRoutineName = safeSubstrRune(text, 7, 10).trim();
+          subRoutineName = safeSubstrRune(text, 12, 10).trim();
           subRoutineColor = randomColor();
         }
 
@@ -490,7 +490,7 @@ const styles = {
     zIndex: 1000,
   },
   popup: {
-    fontFamily: "system-ui, -apple-system, sans-serif",
+    fontFamily: "courier new, system-ui, -apple-system, sans-serif",
     color: "#333",
     width: "1200px",
     height: "800px",
