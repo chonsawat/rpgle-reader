@@ -2,6 +2,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+process.env.BROWSER = 'brave' // or 'firefox', 'msedge', etc.
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
