@@ -37,3 +37,72 @@ No test framework is configured.
 - Mix of `var` and `const` (match the surrounding block).
 - All component styles are defined in a single `const styles = { ... }` object at the bottom of `App.jsx`.
 - JSDoc comments in Thai (project convention — do not translate them).
+
+## Business Rule
+
+### File upload
+- Accepted extensions: `.txt`, `.md`, `.json`, `.csv`, `.log`, `.rpgle`, `.sqlrpgle` (case-insensitive).
+- Any other extension is rejected with an error message; no file content is loaded.
+- Uploading a new file resets all state: `fileText`, `fileName`, `error`, and `selectedLine`.
+
+### Line parsing (`lineInfo` memo)
+Each line is processed in document order with a running `scope` counter (starts at 0). Every line produces:
+
+| Field | Description |
+|---|---|
+| `text` | Uppercased raw line text |
+| `colorScope` | Scope level used to compute background colour |
+| `backgroundColor` | RGBA colour string (empty string at scope 0) |
+| `marker` | `true` when the line carries a structural keyword (IF/DO/FOR/MONITOR/SELECT, ELSE/WHEN/OTHER, END*) |
+| `subRoutineName` | Name of the currently open subroutine, or `""` |
+| `subRoutineColor` | Random HSL colour assigned to the subroutine bar; captured on ENDSR too (for the closing line) |
+
+**Comment skip:** if `safeSubstrRune(text, 6, 1) === "*"` the line is a comment — operator extraction and scope changes are skipped entirely.
+
+**Minimum length guard:** operator extraction only runs when `text.length > 25 && text.length > 6`.
+
+**Operator extraction:** `operator = safeSubstrRune(text, 25, 10).trim()` (columns 26–35, 1-based).
+
+### Scope rules
+
+| Condition | `scope` change | `colorScope` |
+|---|---|---|
+| Operator prefix is `IF`, `DO`, `FOR` (3), `MONITOR` (7), or `SELECT` (6) | `scope += 1` *before* colour is captured | `scope` after increment |
+| Operator prefix is `ELSE`, `WHEN`, or `OTHER` | none | current `scope` |
+| Operator starts with `END` **and** is not `ENDSR` or `ENDCS` | `scope -= 1` *after* colour is captured | `scope + 1` (the scope before decrement) |
+| All other non-comment lines | none | current `scope` |
+
+All scope-changing / ELSE-like keywords also set `marker = true`.
+
+### Background colour formula
+```
+color = 255 - ((colorScope % 17) + 1) * 15
+shift = 250 - Math.floor(colorScope / 17) * 50
+backgroundColor = colorScope !== 0
+  ? `rgba(${color}, ${color}, ${shift}, 0.6)`
+  : ""          // scope 0 → no background tint
+```
+
+### Subroutine tracking
+- **BEGSR:** `subRoutineName` is set to `safeSubstrRune(text, 11, 10).trim()` (the SR name from columns 12–21); a new random HSL colour is assigned to `subRoutineColor`.
+- **ENDSR:** `subRoutineEndColor` is captured from `subRoutineColor` (so the ENDSR line itself gets the colour), then both `subRoutineName` and `subRoutineColor` are cleared.
+- Each line's rendered `lineSubRoutineColor` = `subRoutineColor || subRoutineEndColor`; `subRoutineEndColor` is then reset to `""` so only the ENDSR line receives it.
+- Lines inside a subroutine render a solid-colour left bar; lines outside render a transparent circle placeholder.
+
+### Scope-block popup
+- Triggered by **Ctrl+Click** on any line, or by pressing `r` / `R` / `พ` / `ฑ` while a line is focused.
+- Clicking the same line again, pressing **Escape**, or clicking the overlay closes the popup.
+- Background scroll is locked (`document.body.style.overflow = "hidden"`) while the popup is open.
+- **Block selection:** `base = max(0, clickedLine.colorScope)`. Walk outward from the clicked line index while `lineInfo[i].colorScope >= base`; include all such contiguous lines.
+- **Popup marker highlight:** within the popup a marker bar is shown in `MARKER_COLOR` only on lines whose `colorScope` equals the clicked line's `colorScope`; all other marker bars are transparent.
+- **Popup header** shows the DBG level, line count, and subroutine name (or "Main" if none).
+- **Block selection** if `DBG` was colorScope level 0, scope while popup under subroutine which selected line.
+
+### DBG label
+Every line prefixes its content with `DBG` + the three-digit zero-padded `colorScope` (e.g. `DBG001`). This label is rendered in a separate `<pre>` to the left of the line text.
+
+### Marker bar
+A thin vertical bar (`MARKER_COLOR = "#db2373"`) is rendered to the left of every line whose `marker === true`. Non-marker lines show a transparent bar of the same dimensions to preserve alignment.
+
+### Clear button
+Uses `onClick` to clear
