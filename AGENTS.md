@@ -29,7 +29,7 @@ No test framework is configured.
 - RPGLE operator is extracted from fixed column 25, length 10: `safeSubstrRune(text, 25, 10).trim()`. Column 7 (`safeSubstrRune(text, 6, 1) === "*"`) marks a comment line to skip.
 - Scope +1 keywords (prefix match): `IF`, `DO`, `FOR` (3 chars), `MONITOR` (7), `SELECT` (6). Scope −1: `END*` except `ENDSR` / `ENDCS`. Marker-only (no scope change): `ELSE`, `WHEN`, `OTHER`.
 - Background colour formula: `rgba(255 - ((scope%17)+1)*15, same, 250 - floor(scope/17)*50, 0.6)`.
-- Clear button uses `onDoubleClick`, not `onClick` (intentional — prevents accidental clearing).
+- Clear button uses `onClick` (single click to clear).
 - `src/convert.js` uses `require` and cannot be imported from JSX; functions are duplicated in `src/utils/rpgle.js` for browser use.
 
 ## Code style
@@ -93,10 +93,12 @@ backgroundColor = colorScope !== 0
 - Triggered by **Ctrl+Click** on any line, or by pressing `r` / `R` / `พ` / `ฑ` while a line is focused.
 - Clicking the same line again, pressing **Escape**, or clicking the overlay closes the popup.
 - Background scroll is locked (`document.body.style.overflow = "hidden"`) while the popup is open.
-- **Block selection:** `base = max(0, clickedLine.colorScope)`. Walk outward from the clicked line index while `lineInfo[i].colorScope >= base`; include all such contiguous lines.
+- **Block selection — three cases** based on the clicked line's `colorScope` and subroutine context:
+  - **Case A (`colorScope > 0`):** `base = max(0, clickedLine.colorScope)`. Walk outward while `lineInfo[i].colorScope >= base`; include all such contiguous lines.
+  - **Case B (`colorScope === 0`, inside a named subroutine or on the ENDSR line):** bound to the BEGSR…ENDSR block of that subroutine. ENDSR detection: `subRoutineName === "" && subRoutineColor !== ""` and the preceding line has a non-empty `subRoutineName`.
+  - **Case C (`colorScope === 0`, Main scope):** walk outward while the adjacent line is NOT inside any subroutine (`subRoutineName === "" && subRoutineColor === ""`). Includes higher-DBG lines nested within Main scope.
 - **Popup marker highlight:** within the popup a marker bar is shown in `MARKER_COLOR` only on lines whose `colorScope` equals the clicked line's `colorScope`; all other marker bars are transparent.
-- **Popup header** shows the DBG level, line count, and subroutine name (or "Main" if none).
-- **Block selection** if `DBG` was colorScope level 0, scope while popup under subroutine which selected line.
+- **Popup header** shows the DBG level (e.g. `DBG001 or higher`), line count, and subroutine name (or "Main" if none).
 
 ### DBG label
 Every line prefixes its content with `DBG` + the three-digit zero-padded `colorScope` (e.g. `DBG001`). This label is rendered in a separate `<pre>` to the left of the line text.
@@ -105,4 +107,4 @@ Every line prefixes its content with `DBG` + the three-digit zero-padded `colorS
 A thin vertical bar (`MARKER_COLOR = "#db2373"`) is rendered to the left of every line whose `marker === true`. Non-marker lines show a transparent bar of the same dimensions to preserve alignment.
 
 ### Clear button
-Uses `onClick` to clear
+Uses `onClick` (single click) to clear all state: `fileText`, `fileName`, `error`, and `selectedLine`.
