@@ -105,13 +105,25 @@ export default function App() {
     let start = selectedLine.index;
     let end = selectedLine.index;
 
+    // Detect if the clicked line is an ENDSR line:
+    // ENDSR has subRoutineName === "" but subRoutineColor !== "".
+    // Recover the subroutine name from the preceding line.
+    const isEndsrLine =
+      clickedInfo.subRoutineName === "" &&
+      clickedInfo.subRoutineColor !== "" &&
+      selectedLine.index > 0 &&
+      lineInfo[selectedLine.index - 1].subRoutineName !== "";
+    const endsrSrName = isEndsrLine
+      ? lineInfo[selectedLine.index - 1].subRoutineName
+      : "";
+
     if (base > 0) {
       // Case A: original colorScope walk
       while (start > 0 && lineInfo[start - 1].colorScope >= base) start--;
       while (end < lineInfo.length - 1 && lineInfo[end + 1].colorScope >= base) end++;
-    } else if (clickedInfo.subRoutineName !== "") {
-      // Case B: scope-0 line inside a named subroutine — bound to BEGSR…ENDSR
-      const srTarget = clickedInfo.subRoutineName;
+    } else if (clickedInfo.subRoutineName !== "" || isEndsrLine) {
+      // Case B: scope-0 line inside a named subroutine (or the ENDSR line) — bound to BEGSR…ENDSR
+      const srTarget = clickedInfo.subRoutineName || endsrSrName;
       while (start > 0 && lineInfo[start - 1].subRoutineName === srTarget) start--;
       // Walk forward: include lines still in the subroutine, plus the ENDSR line
       // (ENDSR has subRoutineName === "" but subRoutineColor !== "")
@@ -136,7 +148,8 @@ export default function App() {
         ...info,
         index: start + i,
         popupColorScope: clickedInfo.colorScope,
-        popupSubRoutine: clickedInfo.subRoutineName
+        // For ENDSR lines, show the subroutine name in the popup header instead of ""
+        popupSubRoutine: clickedInfo.subRoutineName || endsrSrName
       }));
   }
 
