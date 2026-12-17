@@ -65,7 +65,7 @@ export default function App() {
 
           // Sub Routine Name
           if (safeSubstrRune(operator, 0, 5) === "BEGSR") {
-            subRoutineName = safeSubstrRune(text, 12, 10).trim();
+            subRoutineName = safeSubstrRune(text, 11, 10).trim();
             subRoutineColor = randomColor();
           }
 
@@ -232,7 +232,7 @@ export default function App() {
                     key={index}
                     tabIndex={0}
                     onClick={(e) => { if (e.ctrlKey) toggleLine(index); }}
-                    onKeyDown={(e) => { if (e.key === "f" || e.key === "F" || e.key === "ด" || e.key === "โ") { toggleLine(index); } }}
+                    onKeyDown={(e) => { if (e.key === "r" || e.key === "R" || e.key === "พ" || e.key === "ฑ") { toggleLine(index); } }}
                     title="Click to open this line's scope block in a popup"
                     style={{
                       ...styles.textArea,
