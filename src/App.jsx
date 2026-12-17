@@ -90,26 +90,53 @@ export default function App() {
     });
   }, [fileText]);
 
-  // Lines shown in the popup: the contiguous block around the clicked line
-  // whose scope level is the same as, or higher than, the clicked line's scope - 1.
-  // The popup goes one scope level up from the clicked line (clicked scope - 1).
+  // Lines shown in the popup: the contiguous block around the clicked line.
+  // Three-way branch based on the clicked line's scope and subroutine context:
+  //   Case A (scope > 0)         — walk outward while colorScope >= base (original logic)
+  //   Case B (scope 0, in SR)    — walk outward while subRoutineName matches, include ENDSR boundary
+  //   Case C (scope 0, in Main)  — walk outward while line is NOT inside any subroutine,
+  //                                including higher-DBG lines nested within Main scope
   let popupLines = [];
   let popupBase = 0;
   if (selectedLine && lineInfo[selectedLine.index]) {
-    const base = Math.max(0, lineInfo[selectedLine.index].colorScope);
+    const clickedInfo = lineInfo[selectedLine.index];
+    const base = Math.max(0, clickedInfo.colorScope);
     popupBase = base;
     let start = selectedLine.index;
     let end = selectedLine.index;
-    while (start > 0 && lineInfo[start - 1].colorScope >= base) start--;
-    while (end < lineInfo.length - 1 && lineInfo[end + 1].colorScope >= base)
-      end++;
+
+    if (base > 0) {
+      // Case A: original colorScope walk
+      while (start > 0 && lineInfo[start - 1].colorScope >= base) start--;
+      while (end < lineInfo.length - 1 && lineInfo[end + 1].colorScope >= base) end++;
+    } else if (clickedInfo.subRoutineName !== "") {
+      // Case B: scope-0 line inside a named subroutine — bound to BEGSR…ENDSR
+      const srTarget = clickedInfo.subRoutineName;
+      while (start > 0 && lineInfo[start - 1].subRoutineName === srTarget) start--;
+      // Walk forward: include lines still in the subroutine, plus the ENDSR line
+      // (ENDSR has subRoutineName === "" but subRoutineColor !== "")
+      while (
+        end < lineInfo.length - 1 &&
+        (lineInfo[end + 1].subRoutineName === srTarget ||
+          (lineInfo[end].subRoutineName === srTarget && lineInfo[end + 1].subRoutineColor !== ""))
+      ) end++;
+    } else {
+      // Case C: scope-0 Main line — walk while the next/prev line is NOT inside a subroutine.
+      // This includes higher-DBG lines (colorScope > 0) nested within Main scope.
+      const isNotInSR = (i) =>
+        lineInfo[i].subRoutineName === "" &&
+        lineInfo[i].subRoutineColor === "";
+      while (start > 0 && isNotInSR(start - 1)) start--;
+      while (end < lineInfo.length - 1 && isNotInSR(end + 1)) end++;
+    }
+
     popupLines = lineInfo
       .slice(start, end + 1)
       .map((info, i) => ({
         ...info,
         index: start + i,
-        popupColorScope: lineInfo[selectedLine.index].colorScope,
-        popupSubRoutine: lineInfo[selectedLine.index].subRoutineName
+        popupColorScope: clickedInfo.colorScope,
+        popupSubRoutine: clickedInfo.subRoutineName
       }));
   }
 
@@ -214,8 +241,10 @@ export default function App() {
             <div style={styles.displayHeader}>
               <span>File Contents</span>
               <button
-                onDoubleClick={() => {
+                onClick={() => {
                   setFileText("");
+                  setFileName("");
+                  setError("");
                   setSelectedLine(null);
                 }}
                 style={styles.clearButton}
@@ -224,7 +253,7 @@ export default function App() {
               </button>
             </div>
             {lineInfo.map(
-              ({ text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor }, index) => {
+              ({ text, colorScope, backgroundColor, marker, subRoutineColor }, index) => {
                 const isSelected = selectedLine && selectedLine.index === index;
 
                 return (
