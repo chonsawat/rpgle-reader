@@ -170,15 +170,15 @@ function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle }) {
 }
 
 /** DBGxxx badge + line text, ใช้ร่วมกันทั้ง main list และ popup */
-function LineContent({ colorScope, text, marker, pre, badgeColor }) {
+function LineContent({ colorScope, text, marker, pre, backgroundColor }) {
   const bold     = { fontWeight: marker ? "bold" : "normal" };
   const preStyle = pre || styles.textArea;
   return (
     <>
-      <pre style={{ ...preStyle, ...bold, padding: "2px", borderRadius: "6px", backgroundColor: badgeColor }}>
+      <pre style={{ ...preStyle, ...bold, padding: "2spx", borderRadius: "6px", backgroundColor }}>
         DBG{String(colorScope).padStart(3, "0")}
       </pre>
-      <pre style={{ ...preStyle, ...bold, flex: 1, width: "100%", height: "100%" }}>
+      <pre style={{ ...preStyle, ...bold, flex: 1, width: "100%", height: "100%", backgroundColor, marginLeft: "1rem", paddingLeft: "0.5rem", paddingTop: "2px", paddingBottom: "2px"}}>
         {text}
       </pre>
     </>
@@ -318,7 +318,6 @@ export default function App() {
                     ...styles.lineRow,
                     cursor:  ctrlHeld ? "pointer" : "default",
                     outline: isSelected ? "1px solid #0070f3" : "none",
-                    backgroundColor,
                   }}
                 >
                   <SubroutineBar color={subRoutineColor} />
@@ -327,7 +326,7 @@ export default function App() {
                     colorScope={colorScope}
                     text={text}
                     marker={marker}
-                    badgeColor={backgroundColor}
+                    backgroundColor={backgroundColor}
                   />
                 </div>
               );
@@ -360,7 +359,7 @@ export default function App() {
                   ? MARKER_COLOR
                   : "transparent";
                 return (
-                  <div key={line.index} style={{ ...styles.popupRow, backgroundColor: line.backgroundColor }}>
+                  <div key={line.index} style={styles.popupRow}>
                     <SubroutineBar color={line.subRoutineColor} />
                     <MarkerDot visible={line.marker} color={markerColor} />
                     <LineContent
@@ -368,7 +367,7 @@ export default function App() {
                       text={line.text}
                       marker={line.marker}
                       pre={styles.popupPre}
-                      badgeColor={line.backgroundColor}
+                      backgroundColor={line.backgroundColor}
                     />
                   </div>
                 );
@@ -469,9 +468,8 @@ const styles = {
   },
   lineRow: {
     display: "flex",
-    alignItems: "center",
+    alignItems: "stretch",
     maxWidth: "100%",
-    backgroundColor: "#ffffff",
   },
   textArea: {
     margin: 0,
@@ -482,6 +480,8 @@ const styles = {
     fontFamily: "courier new",
     fontSize: "0.95rem",
     lineHeight: "1.5",
+    display: "flex",
+    alignItems: "center",
   },
   markerDot: {
     width: "10px",
