@@ -170,16 +170,15 @@ function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle }) {
 }
 
 /** DBGxxx badge + line text, ใช้ร่วมกันทั้ง main list และ popup */
-function LineContent({ colorScope, text, backgroundColor, marker, pre }) {
-  const bg    = { backgroundColor };
+function LineContent({ colorScope, text, marker, pre }) {
   const bold  = { fontWeight: marker ? "bold" : "normal" };
   const preStyle = pre || styles.textArea;
   return (
     <>
-      <pre style={{ ...preStyle, ...bg, ...bold, padding: "2px", borderRadius: "6px" }}>
+      <pre style={{ ...preStyle, ...bold, padding: "2px", borderRadius: "6px" }}>
         DBG{String(colorScope).padStart(3, "0")}
       </pre>
-      <pre style={{ ...preStyle, ...bg, ...bold, flex: 1, width: "100%", height: "100%" }}>
+      <pre style={{ ...preStyle, ...bold, flex: 1, width: "100%", height: "100%" }}>
         {text}
       </pre>
     </>
@@ -319,6 +318,7 @@ export default function App() {
                     ...styles.lineRow,
                     cursor:  ctrlHeld ? "pointer" : "default",
                     outline: isSelected ? "1px solid #0070f3" : "none",
+                    backgroundColor,
                   }}
                 >
                   <SubroutineBar color={subRoutineColor} />
@@ -326,7 +326,6 @@ export default function App() {
                   <LineContent
                     colorScope={colorScope}
                     text={text}
-                    backgroundColor={backgroundColor}
                     marker={marker}
                   />
                 </div>
@@ -360,13 +359,12 @@ export default function App() {
                   ? MARKER_COLOR
                   : "transparent";
                 return (
-                  <div key={line.index} style={styles.popupRow}>
+                  <div key={line.index} style={{ ...styles.popupRow, backgroundColor: line.backgroundColor }}>
                     <SubroutineBar color={line.subRoutineColor} />
                     <MarkerDot visible={line.marker} color={markerColor} />
                     <LineContent
                       colorScope={line.colorScope}
                       text={line.text}
-                      backgroundColor={line.backgroundColor}
                       marker={line.marker}
                       pre={styles.popupPre}
                     />
@@ -471,11 +469,11 @@ const styles = {
     display: "flex",
     alignItems: "center",
     maxWidth: "100%",
+    backgroundColor: "#ffffff",
   },
   textArea: {
     margin: 0,
     marginLeft: "1rem",
-    backgroundColor: "#ffffff",
     overflowX: "auto",
     whiteSpace: "pre-wrap",
     wordBreak: "break-word",
