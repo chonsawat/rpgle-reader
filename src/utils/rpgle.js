@@ -20,18 +20,3 @@ export function safeSubstrRune(s, start, length) {
     return runes.slice(start, end).join('');
 }
 
-/**
- * กรองค่าที่ซ้ำกันในอาร์เรย์โดยรักษาลำดับเดิมไว้
- */
-export function unique(arr) {
-    return [...new Set(arr)];
-}
-
-/**
- * จัดรูปแบบตัวเลขให้มีเลข 0 นำหน้า 3 หลัก (เทียบเท่า %03d ใน Go)
- */
-export function pad3(num) {
-    const sign = num < 0 ? '-' : '';
-    const absStr = Math.abs(num).toString().padStart(3, '0');
-    return sign + absStr;
-}

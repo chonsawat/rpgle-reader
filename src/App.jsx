@@ -77,11 +77,10 @@ export default function App() {
         }
       }
 
-      var alpha = 0.6;
       var color = 255 - ((colorScope % 17) + 1) * 15;
       var shift = 250 - Math.floor(colorScope / 17) * 50;
       var backgroundColor =
-        colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, ${alpha})` : "";
+        colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, 0.6)` : "";
 
       var lineSubRoutineColor = subRoutineColor || subRoutineEndColor;
       subRoutineEndColor = "";
@@ -359,7 +358,6 @@ export default function App() {
             </div>
             <div style={styles.popupContent}>
               {popupLines.map((line) => {
-                // console.log(String());
                 var markPopupCondition =
                   line.popupColorScope === line.colorScope
                     ? MARKER_COLOR
@@ -368,13 +366,7 @@ export default function App() {
                 return (
                   <div
                     key={line.index}
-                    style={{
-                      ...styles.popupRow,
-                      outline:
-                        line.index === selectedLine.index
-                          ? "0px solid #0070f3"
-                          : "none",
-                    }}
+                    style={styles.popupRow}
                   >
                     <div
                       className="subroutineMarker"
@@ -518,7 +510,6 @@ const styles = {
     maxHeight: "500px",
   },
 
-  // Little circle shown before the DBGxxx box on marked lines
   markerBar: {
     width: "10px",
     height: "10px",
@@ -527,7 +518,6 @@ const styles = {
     borderRadius: "50%",
   },
 
-  // Little circle shown before the DBGxxx box on marked lines
   subRoutineBar: {
     width: "5px",
     height: "26.797px",
