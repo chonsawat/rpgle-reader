@@ -1,237 +1,286 @@
 import { useState, useEffect, useMemo } from "react";
 import { safeSubstrRune } from "./utils/rpgle";
 
-// Colour of the little circle shown before the DBGxxx box
 const MARKER_COLOR = "#db2373";
 
-function randomColor() {
+// Thai keyboard equivalents of "r"/"R" that trigger the scope-block popup
+const POPUP_KEYS = new Set(["r", "R", "พ", "ฑ"]);
+
+function randomHslColor() {
   const h = Math.floor(Math.random() * 360);
   return `hsl(${h}, 70%, 45%)`;
 }
 
-export default function App() {
-  const [fileText, setFileText] = useState("");
-  const [fileName, setFileName] = useState("");
-  const [error, setError] = useState("");
-  // Currently clicked line: { index } or null
-  const [selectedLine, setSelectedLine] = useState(null);
-  const [ctrlHeld, setCtrlHeld] = useState(false);
+/** ส่งคืนสีพื้นหลัง RGBA ตาม colorScope (scope 0 → ไม่มีสี) */
+function scopeBackground(colorScope) {
+  if (colorScope === 0) return "";
+  const grey  = 255 - ((colorScope % 17) + 1) * 15;
+  const blue  = 250 - Math.floor(colorScope / 17) * 50;
+  return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
+}
 
-  // Per-line info: uppercased text, scope level and background colour
-  const lineInfo = useMemo(() => {
-    var fileTextData = fileText ? fileText.split("\n") : [];
-    let scope = 0;
-    var subRoutineName = "";
-    var subRoutineColor = "";
-    var subRoutineEndColor = "";
-    return fileTextData.map((textline) => {
-      var operator;
-      var colorScope = scope;
-      var text = textline.toUpperCase();
-      var marker = false; // true for IF / ELSE / END lines (cursor bar)
+/** ตรวจสอบ prefix ของ operator โดยไม่สนใจตัวอักษรตามหลัง */
+function opIs(operator, ...keywords) {
+  return keywords.some((kw) => safeSubstrRune(operator, 0, kw.length) === kw);
+}
 
-      if (text.length > 25 && text.length > 6) {
-        if (safeSubstrRune(text, 6, 1) !== "*") {
-          operator = safeSubstrRune(text, 25, 10).trim();
-          if (
-            safeSubstrRune(operator, 0, 2) === "IF" ||
-            safeSubstrRune(operator, 0, 2) === "DO" ||
-            safeSubstrRune(operator, 0, 3) === "FOR" ||
-            safeSubstrRune(operator, 0, 7) === "MONITOR" ||
-            safeSubstrRune(operator, 0, 6) === "SELECT"
-          ) {
-            marker = true;
-            scope += 1;
-            colorScope = scope;
-          }
+// ---------------------------------------------------------------------------
+// Per-line parsing
+// ---------------------------------------------------------------------------
 
-          if (
-            safeSubstrRune(operator, 0, 4) === "ELSE" ||
-            safeSubstrRune(operator, 0, 4) === "WHEN" ||
-            safeSubstrRune(operator, 0, 5) === "OTHER"
-          ) {
-            marker = true;
-          }
+function parseLines(fileText) {
+  const lines = fileText ? fileText.split("\n") : [];
+  let scope = 0;
+  let subRoutineName  = "";
+  let subRoutineColor = "";
+  let subRoutineEndColor = ""; // held for one line so the ENDSR row gets its colour
 
-          if (
-            safeSubstrRune(operator, 0, 3) === "END" &&
-            safeSubstrRune(operator, 0, 5) !== "ENDSR" &&
-            safeSubstrRune(operator, 0, 5) !== "ENDCS"
-          ) {
-            marker = true;
-            scope -= 1;
-            colorScope = scope + 1;
-          }
+  return lines.map((rawLine) => {
+    const text   = rawLine.toUpperCase();
+    let colorScope = scope;
+    let marker   = false;
 
-          // Sub Routine Name
-          if (safeSubstrRune(operator, 0, 5) === "BEGSR") {
-            subRoutineName = safeSubstrRune(text, 11, 10).trim();
-            subRoutineColor = randomColor();
-          }
+    const isLongEnough = text.length > 25 && text.length > 6;
+    const isComment    = safeSubstrRune(text, 6, 1) === "*";
 
-          if (safeSubstrRune(operator, 0, 5) === "ENDSR") {
-            subRoutineEndColor = subRoutineColor;
-            subRoutineName = "";
-            subRoutineColor = "";
-          }
-        }
+    if (isLongEnough && !isComment) {
+      const operator = safeSubstrRune(text, 25, 10).trim();
+
+      if (opIs(operator, "IF", "DO", "FOR", "MONITOR", "SELECT")) {
+        marker = true;
+        scope += 1;
+        colorScope = scope;
+      } else if (opIs(operator, "ELSE", "WHEN", "OTHER")) {
+        marker = true;
+      } else if (opIs(operator, "END") && !opIs(operator, "ENDSR", "ENDCS")) {
+        marker = true;
+        colorScope = scope; // capture pre-decrement value (the closing END belongs to this scope)
+        scope -= 1;
       }
 
-      var color = 255 - ((colorScope % 17) + 1) * 15;
-      var shift = 250 - Math.floor(colorScope / 17) * 50;
-      var backgroundColor =
-        colorScope !== 0 ? `rgba(${color}, ${color}, ${shift}, 0.6)` : "";
+      if (opIs(operator, "BEGSR")) {
+        subRoutineName  = safeSubstrRune(text, 11, 10).trim();
+        subRoutineColor = randomHslColor();
+      }
 
-      var lineSubRoutineColor = subRoutineColor || subRoutineEndColor;
-      subRoutineEndColor = "";
-
-      return { text, colorScope, backgroundColor, marker, subRoutineName, subRoutineColor: lineSubRoutineColor };
-    });
-  }, [fileText]);
-
-  // Lines shown in the popup: the contiguous block around the clicked line.
-  // Three-way branch based on the clicked line's scope and subroutine context:
-  //   Case A (scope > 0)         — walk outward while colorScope >= base (original logic)
-  //   Case B (scope 0, in SR)    — walk outward while subRoutineName matches, include ENDSR boundary
-  //   Case C (scope 0, in Main)  — walk outward while line is NOT inside any subroutine,
-  //                                including higher-DBG lines nested within Main scope
-  let popupLines = [];
-  let popupBase = 0;
-  if (selectedLine && lineInfo[selectedLine.index]) {
-    const clickedInfo = lineInfo[selectedLine.index];
-    const base = Math.max(0, clickedInfo.colorScope);
-    popupBase = base;
-    let start = selectedLine.index;
-    let end = selectedLine.index;
-
-    // Detect if the clicked line is an ENDSR line:
-    // ENDSR has subRoutineName === "" but subRoutineColor !== "".
-    // Recover the subroutine name from the preceding line.
-    const isEndsrLine =
-      clickedInfo.subRoutineName === "" &&
-      clickedInfo.subRoutineColor !== "" &&
-      selectedLine.index > 0 &&
-      lineInfo[selectedLine.index - 1].subRoutineName !== "";
-    const endsrSrName = isEndsrLine
-      ? lineInfo[selectedLine.index - 1].subRoutineName
-      : "";
-
-    if (base > 0) {
-      // Case A: original colorScope walk
-      while (start > 0 && lineInfo[start - 1].colorScope >= base) start--;
-      while (end < lineInfo.length - 1 && lineInfo[end + 1].colorScope >= base) end++;
-    } else if (clickedInfo.subRoutineName !== "" || isEndsrLine) {
-      // Case B: scope-0 line inside a named subroutine (or the ENDSR line) — bound to BEGSR…ENDSR
-      const srTarget = clickedInfo.subRoutineName || endsrSrName;
-      while (start > 0 && lineInfo[start - 1].subRoutineName === srTarget) start--;
-      // Walk forward: include lines still in the subroutine, plus the ENDSR line
-      // (ENDSR has subRoutineName === "" but subRoutineColor !== "")
-      while (
-        end < lineInfo.length - 1 &&
-        (lineInfo[end + 1].subRoutineName === srTarget ||
-          (lineInfo[end].subRoutineName === srTarget && lineInfo[end + 1].subRoutineColor !== ""))
-      ) end++;
-    } else {
-      // Case C: scope-0 Main line — walk while the next/prev line is NOT inside a subroutine.
-      // This includes higher-DBG lines (colorScope > 0) nested within Main scope.
-      const isNotInSR = (i) =>
-        lineInfo[i].subRoutineName === "" &&
-        lineInfo[i].subRoutineColor === "";
-      while (start > 0 && isNotInSR(start - 1)) start--;
-      while (end < lineInfo.length - 1 && isNotInSR(end + 1)) end++;
+      if (opIs(operator, "ENDSR")) {
+        subRoutineEndColor = subRoutineColor;
+        subRoutineName  = "";
+        subRoutineColor = "";
+      }
     }
 
-    popupLines = lineInfo
-      .slice(start, end + 1)
-      .map((info, i) => ({
-        ...info,
-        index: start + i,
-        popupColorScope: clickedInfo.colorScope,
-        // For ENDSR lines, show the subroutine name in the popup header instead of ""
-        popupSubRoutine: clickedInfo.subRoutineName || endsrSrName
-      }));
+    // The ENDSR row inherits the subroutine colour for its left bar; then it is cleared.
+    const lineSubRoutineColor = subRoutineColor || subRoutineEndColor;
+    subRoutineEndColor = "";
+
+    return {
+      text,
+      colorScope,
+      backgroundColor: scopeBackground(colorScope),
+      marker,
+      subRoutineName,
+      subRoutineColor: lineSubRoutineColor,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Popup block selection
+// ---------------------------------------------------------------------------
+
+/**
+ * ส่งคืน index start/end ของ block ที่จะแสดงใน popup
+ *
+ * Case A (colorScope > 0)      — เดินออกในขณะที่ colorScope >= base
+ * Case B (scope 0, inside SR)  — จำกัดในช่วง BEGSR…ENDSR
+ * Case C (scope 0, Main)       — เดินออกตราบที่ไม่เข้า subroutine อื่น
+ */
+function getPopupRange(lineInfo, clickedIndex) {
+  const clicked  = lineInfo[clickedIndex];
+  const base     = Math.max(0, clicked.colorScope);
+  let start      = clickedIndex;
+  let end        = clickedIndex;
+
+  // Detect ENDSR: subRoutineName is cleared but subRoutineColor is still set
+  const isEndsrLine =
+    clicked.subRoutineName === "" &&
+    clicked.subRoutineColor !== "" &&
+    clickedIndex > 0 &&
+    lineInfo[clickedIndex - 1].subRoutineName !== "";
+
+  const endsrSrName = isEndsrLine
+    ? lineInfo[clickedIndex - 1].subRoutineName
+    : "";
+
+  if (base > 0) {
+    // Case A
+    while (start > 0 && lineInfo[start - 1].colorScope >= base) start--;
+    while (end < lineInfo.length - 1 && lineInfo[end + 1].colorScope >= base) end++;
+  } else if (clicked.subRoutineName !== "" || isEndsrLine) {
+    // Case B
+    const srTarget = clicked.subRoutineName || endsrSrName;
+    while (start > 0 && lineInfo[start - 1].subRoutineName === srTarget) start--;
+    while (
+      end < lineInfo.length - 1 &&
+      (lineInfo[end + 1].subRoutineName === srTarget ||
+        (lineInfo[end].subRoutineName === srTarget &&
+          lineInfo[end + 1].subRoutineColor !== ""))
+    ) end++;
+  } else {
+    // Case C — Main scope; include higher-DBG lines nested inside Main
+    const notInSubroutine = (i) =>
+      lineInfo[i].subRoutineName === "" && lineInfo[i].subRoutineColor === "";
+    while (start > 0 && notInSubroutine(start - 1)) start--;
+    while (end < lineInfo.length - 1 && notInSubroutine(end + 1)) end++;
   }
 
-  // Close popup with Escape key; track Ctrl held state
+  return { start, end, endsrSrName };
+}
+
+// ---------------------------------------------------------------------------
+// Sub-components
+// ---------------------------------------------------------------------------
+
+/** แถบสีซ้ายสำหรับแสดง subroutine */
+function SubroutineBar({ color }) {
+  return (
+    <div
+      className="subroutineMarker"
+      style={{
+        ...styles.subRoutineBar,
+        backgroundColor: color || "transparent",
+        borderRadius: color ? "0px" : "50%",
+      }}
+    />
+  );
+}
+
+/** จุดกลมแสดง marker (IF/ELSE/END เป็นต้น) */
+function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle }) {
+  return (
+    <div
+      style={{
+        ...styles.markerDot,
+        backgroundColor: visible ? color : "transparent",
+        ...extraStyle,
+      }}
+    />
+  );
+}
+
+/** DBGxxx badge + line text, ใช้ร่วมกันทั้ง main list และ popup */
+function LineContent({ colorScope, text, backgroundColor, marker, pre }) {
+  const bg    = { backgroundColor };
+  const bold  = { fontWeight: marker ? "bold" : "normal" };
+  const preStyle = pre || styles.textArea;
+  return (
+    <>
+      <pre style={{ ...preStyle, ...bg, ...bold, padding: "2px", borderRadius: "6px" }}>
+        DBG{String(colorScope).padStart(3, "0")}
+      </pre>
+      <pre style={{ ...preStyle, ...bg, ...bold, flex: 1, width: "100%", height: "100%" }}>
+        {text}
+      </pre>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// App
+// ---------------------------------------------------------------------------
+
+export default function App() {
+  const [fileText,     setFileText]     = useState("");
+  const [fileName,     setFileName]     = useState("");
+  const [error,        setError]        = useState("");
+  const [selectedLine, setSelectedLine] = useState(null); // { index } | null
+  const [ctrlHeld,     setCtrlHeld]     = useState(false);
+
+  // ---- parsed line data ----
+  const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
+
+  // ---- popup block ----
+  let popupLines = [];
+  let popupBase  = 0;
+
+  if (selectedLine && lineInfo[selectedLine.index]) {
+    const { start, end, endsrSrName } = getPopupRange(lineInfo, selectedLine.index);
+    const clicked = lineInfo[selectedLine.index];
+
+    popupBase  = Math.max(0, clicked.colorScope);
+    popupLines = lineInfo.slice(start, end + 1).map((info, i) => ({
+      ...info,
+      index:           start + i,
+      popupColorScope: clicked.colorScope,
+      popupSubRoutine: clicked.subRoutineName || endsrSrName,
+    }));
+  }
+
+  // ---- keyboard / scroll effects ----
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "Escape") setSelectedLine(null);
-      if (e.key === "Control") setCtrlHeld(true);
+      if (e.key === "Escape")   setSelectedLine(null);
+      if (e.key === "Control")  setCtrlHeld(true);
     };
     const onKeyUp = (e) => {
       if (e.key === "Control") setCtrlHeld(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("keyup",   onKeyUp);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("keyup",   onKeyUp);
     };
   }, []);
 
-  // Lock background scrolling
   useEffect(() => {
     document.body.style.overflow = selectedLine ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [selectedLine]);
 
-  // Click a line: open popup; click the same line again: close it
-  const toggleLine = (index) => {
-    setSelectedLine((prev) =>
-      prev && prev.index === index ? null : { index },
-    );
-  };
+  // ---- handlers ----
+  const toggleLine = (index) =>
+    setSelectedLine((prev) => (prev?.index === index ? null : { index }));
 
-  const handleFileUpload = (event) => {
-    const file = event.target.files[0];
-
-    // Reset states on new upload
-    setError("");
+  const clearAll = () => {
     setFileText("");
     setFileName("");
+    setError("");
     setSelectedLine(null);
+  };
 
+  const handleFileUpload = (e) => {
+    const file = e.target.files[0];
+    clearAll();
     if (!file) return;
 
-    // Optional safety check: Ensure it's a plain text file format
-    const allowedExtensions =
-      /(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i;
-    if (!allowedExtensions.exec(file.name)) {
-      setError(
-        "Please upload a text-based file (.txt, .md, .json, .csv, .log, .rpgle)",
-      );
+    const allowed = /(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i;
+    if (!allowed.test(file.name)) {
+      setError("Please upload a text-based file (.txt, .md, .json, .csv, .log, .rpgle)");
       return;
     }
 
     setFileName(file.name);
 
     const reader = new FileReader();
-
-    // Triggered when file reading finishes successfully
-    reader.onload = (e) => {
-      const content = e.target.result;
-      setFileText(content);
-    };
-
-    // Triggered if the file reader encounters an error
-    reader.onerror = () => {
-      setError("Error reading file. Please try again.");
-    };
-
-    // Read the file object as a plain text string
+    reader.onload  = (ev) => setFileText(ev.target.result);
+    reader.onerror = ()   => setError("Error reading file. Please try again.");
     reader.readAsText(file);
   };
 
+  // ---- render ----
   return (
     <div style={styles.container}>
+
       <header style={styles.header}>
         <h1 style={styles.title}>React File Text Viewer</h1>
-        <p style={styles.subtitle}>
-          Upload any plain text file to view its contents instantly.
-        </p>
+        <p style={styles.subtitle}>Upload any plain text file to view its contents instantly.</p>
       </header>
 
       <main style={styles.main}>
+
+        {/* Upload area */}
         <div style={styles.uploadArea}>
           <label htmlFor="file-picker" style={styles.uploadButton}>
             Choose Text File
@@ -248,172 +297,96 @@ export default function App() {
 
         {error && <div style={styles.errorBox}>{error}</div>}
 
+        {/* File contents list */}
         {fileText && (
           <div style={styles.displayContainer}>
+
             <div style={styles.displayHeader}>
               <span>File Contents</span>
-              <button
-                onClick={() => {
-                  setFileText("");
-                  setFileName("");
-                  setError("");
-                  setSelectedLine(null);
-                }}
-                style={styles.clearButton}
-              >
-                Clear
-              </button>
+              <button onClick={clearAll} style={styles.clearButton}>Clear</button>
             </div>
-            {lineInfo.map(
-              ({ text, colorScope, backgroundColor, marker, subRoutineColor }, index) => {
-                const isSelected = selectedLine && selectedLine.index === index;
 
-                return (
-                  <div
-                    key={index}
-                    tabIndex={0}
-                    onClick={(e) => { if (e.ctrlKey) toggleLine(index); }}
-                    onKeyDown={(e) => { if (e.key === "r" || e.key === "R" || e.key === "พ" || e.key === "ฑ") { toggleLine(index); } }}
-                    title="Click to open this line's scope block in a popup"
-                    style={{
-                      ...styles.textArea,
-                      display: "flex",
-                      alignItems: "center",
-                      maxWidth: "100%",
-                      cursor: ctrlHeld ? "pointer" : "default",
-                      outline: isSelected ? "1px solid #0070f3" : "none",
-                    }}
-                  >
-                    <div
-                      className="subroutineMarker"
-                      style={{
-                        ...styles.subRoutineBar,
-                        backgroundColor: subRoutineColor || "transparent",
-                        borderRadius: subRoutineColor ? "0px" : "50%",
-                      }}>
-                    </div>
-                    <div
-                      style={{
-                        ...styles.markerBar,
-                        marginLeft: "1rem",
-                        backgroundColor: marker ? MARKER_COLOR : "transparent",
-                      }}
-                    />
-                    <pre
-                      style={{
-                        ...styles.textArea,
-                        backgroundColor: backgroundColor,
-                        padding: "2px",
-                        borderRadius: "6px",
-                        fontWeight: marker ? "bold" : "normal",
-                      }}
-                    >
-                      DBG{String(colorScope).padStart(3, "0")}
-                    </pre>
-                    <pre
-                      style={{
-                        ...styles.textArea,
-                        backgroundColor: backgroundColor,
-                        padding: "2px",
-                        flex: 1,
-                        width: "100%",
-                        height: "100%",
-                        fontWeight: marker ? "bold" : "normal",
-                      }}
-                    >
-                      {text}
-                    </pre>
-                  </div>
-                );
-              },
-            )}
+            {lineInfo.map(({ text, colorScope, backgroundColor, marker, subRoutineColor }, index) => {
+              const isSelected = selectedLine?.index === index;
+              return (
+                <div
+                  key={index}
+                  tabIndex={0}
+                  onClick={(e) => { if (e.ctrlKey) toggleLine(index); }}
+                  onKeyDown={(e) => { if (POPUP_KEYS.has(e.key)) toggleLine(index); }}
+                  title="Ctrl+Click (or press r) to open this line's scope block"
+                  style={{
+                    ...styles.lineRow,
+                    cursor:  ctrlHeld ? "pointer" : "default",
+                    outline: isSelected ? "1px solid #0070f3" : "none",
+                  }}
+                >
+                  <SubroutineBar color={subRoutineColor} />
+                  <MarkerDot visible={marker} style={{ marginLeft: "1rem" }} />
+                  <LineContent
+                    colorScope={colorScope}
+                    text={text}
+                    backgroundColor={backgroundColor}
+                    marker={marker}
+                  />
+                </div>
+              );
+            })}
+
           </div>
         )}
+
       </main>
 
-      {/* Popup window: 1200px x 800px, shows the clicked line's scope block */}
+      {/* Scope-block popup */}
       {selectedLine && (
         <div style={styles.overlay} onClick={() => setSelectedLine(null)}>
-          <div
-            style={styles.popup}
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div style={styles.popup} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+
             <div style={styles.popupHeader}>
               <span>
-                DBG
-                {String(popupBase).padStart(3, "0")} or higher ·{" "}
-                {popupLines.length} line
-                {popupLines.length === 1 ? "" : "s"}
-                {popupLines[0].popupSubRoutine ? ` | ${popupLines[0].popupSubRoutine}` : " | Main"}
+                DBG{String(popupBase).padStart(3, "0")} or higher
+                {" · "}{popupLines.length} line{popupLines.length !== 1 ? "s" : ""}
+                {" | "}{popupLines[0]?.popupSubRoutine || "Main"}
               </span>
-              <button
-                onClick={() => setSelectedLine(null)}
-                style={styles.popupClose}
-                aria-label="Close"
-              >
+              <button onClick={() => setSelectedLine(null)} style={styles.popupClose} aria-label="Close">
                 ✕
               </button>
             </div>
+
             <div style={styles.popupContent}>
               {popupLines.map((line) => {
-                var markPopupCondition =
-                  line.popupColorScope === line.colorScope
-                    ? MARKER_COLOR
-                    : "transparent";
-
+                const markerColor = line.popupColorScope === line.colorScope
+                  ? MARKER_COLOR
+                  : "transparent";
                 return (
-                  <div
-                    key={line.index}
-                    style={styles.popupRow}
-                  >
-                    <div
-                      className="subroutineMarker"
-                      style={{
-                        ...styles.subRoutineBar,
-                        backgroundColor: line.subRoutineColor || "transparent",
-                        borderRadius: line.subRoutineColor ? "0px" : "50%",
-                      }}>
-                    </div>
-                    <div
-                      style={{
-                        ...styles.markerBar,
-                        backgroundColor: line.marker
-                          ? markPopupCondition
-                          : "transparent",
-                      }}
+                  <div key={line.index} style={styles.popupRow}>
+                    <SubroutineBar color={line.subRoutineColor} />
+                    <MarkerDot visible={line.marker} color={markerColor} />
+                    <LineContent
+                      colorScope={line.colorScope}
+                      text={line.text}
+                      backgroundColor={line.backgroundColor}
+                      marker={line.marker}
+                      pre={styles.popupPre}
                     />
-                    <pre
-                      style={{
-                        ...styles.popupMeta,
-                        backgroundColor: line.backgroundColor,
-                        fontWeight: line.marker ? "bold" : "normal",
-                      }}
-                    >
-                      DBG{String(line.colorScope).padStart(3, "0")}
-                    </pre>
-                    <pre
-                      style={{
-                        ...styles.popupText,
-                        backgroundColor: line.backgroundColor,
-                        fontWeight: line.marker ? "bold" : "normal",
-                      }}
-                    >
-                      {line.text}
-                    </pre>
                   </div>
                 );
               })}
             </div>
+
           </div>
         </div>
       )}
+
     </div>
   );
 }
 
-// Inline minimalist styling
+// ---------------------------------------------------------------------------
+// Styles
+// ---------------------------------------------------------------------------
+
 const styles = {
   container: {
     fontFamily: "system-ui, -apple-system, sans-serif",
@@ -451,9 +424,7 @@ const styles = {
     backgroundColor: "#fafafa",
     justifyContent: "center",
   },
-  hiddenInput: {
-    display: "none",
-  },
+  hiddenInput: { display: "none" },
   uploadButton: {
     backgroundColor: "#0070f3",
     color: "white",
@@ -461,7 +432,6 @@ const styles = {
     borderRadius: "5px",
     cursor: "pointer",
     fontWeight: "500",
-    transition: "background-color 0.2s",
   },
   fileName: {
     fontSize: "0.9rem",
@@ -497,6 +467,11 @@ const styles = {
     cursor: "pointer",
     fontSize: "0.85rem",
   },
+  lineRow: {
+    display: "flex",
+    alignItems: "center",
+    maxWidth: "100%",
+  },
   textArea: {
     margin: 0,
     marginLeft: "1rem",
@@ -507,23 +482,19 @@ const styles = {
     fontFamily: "courier new",
     fontSize: "0.95rem",
     lineHeight: "1.5",
-    maxHeight: "500px",
   },
-
-  markerBar: {
+  markerDot: {
     width: "10px",
     height: "10px",
     flexShrink: 0,
     alignSelf: "center",
     borderRadius: "50%",
   },
-
   subRoutineBar: {
     width: "5px",
-    height: "26.797px",
+    height: "1.675rem",   // matches default line-height
     flexShrink: 0,
     alignSelf: "center",
-    borderRadius: "50%",
   },
 
   // ---- Popup ----
@@ -541,7 +512,7 @@ const styles = {
     color: "#333",
     width: "1200px",
     height: "800px",
-    maxWidth: "95vw", // keep it usable on small screens
+    maxWidth: "95vw",
     maxHeight: "95vh",
     display: "flex",
     flexDirection: "column",
@@ -575,27 +546,15 @@ const styles = {
   popupRow: {
     display: "flex",
     gap: "0.75rem",
-    alignItems: "stretch", // badge and text fill the full row height
+    alignItems: "stretch",
     padding: "0px 4px",
-    width: "max-content", // grow with the longest line so it can scroll sideways
+    width: "max-content",
     minWidth: "100%",
     boxSizing: "border-box",
     borderRadius: "6px",
   },
-  // Same look as the DBGxxx badge in the main container
-  popupMeta: {
-    flexShrink: 0,
+  popupPre: {
     margin: 0,
-    padding: "1px",
-    borderRadius: "6px",
-    fontFamily: "courier new",
-    fontSize: "0.95rem",
-    lineHeight: "1.5",
-    whiteSpace: "pre",
-  },
-  popupText: {
-    margin: 0,
-    flex: 1,
     fontFamily: "courier new",
     fontSize: "0.95rem",
     lineHeight: "1.5",
