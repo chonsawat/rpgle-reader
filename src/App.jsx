@@ -170,12 +170,12 @@ function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle }) {
 }
 
 /** DBGxxx badge + line text, ใช้ร่วมกันทั้ง main list และ popup */
-function LineContent({ colorScope, text, marker, pre }) {
-  const bold  = { fontWeight: marker ? "bold" : "normal" };
+function LineContent({ colorScope, text, marker, pre, badgeColor }) {
+  const bold     = { fontWeight: marker ? "bold" : "normal" };
   const preStyle = pre || styles.textArea;
   return (
     <>
-      <pre style={{ ...preStyle, ...bold, padding: "2px", borderRadius: "6px" }}>
+      <pre style={{ ...preStyle, ...bold, padding: "2px", borderRadius: "6px", backgroundColor: badgeColor }}>
         DBG{String(colorScope).padStart(3, "0")}
       </pre>
       <pre style={{ ...preStyle, ...bold, flex: 1, width: "100%", height: "100%" }}>
@@ -327,6 +327,7 @@ export default function App() {
                     colorScope={colorScope}
                     text={text}
                     marker={marker}
+                    badgeColor={backgroundColor}
                   />
                 </div>
               );
@@ -367,6 +368,7 @@ export default function App() {
                       text={line.text}
                       marker={line.marker}
                       pre={styles.popupPre}
+                      badgeColor={line.backgroundColor}
                     />
                   </div>
                 );
