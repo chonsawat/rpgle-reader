@@ -245,10 +245,11 @@ export default function App() {
   const [selectedLine, setSelectedLine] = useState(null); // { index } | null
   const [highlightedLine, setHighlightedLine] = useState(null);
   const [altHeld, setAltHeld] = useState(false);
-  const [showOutline, setShowOutline] = useState(false);
-  const [showDmlFilter, setShowDmlFilter] = useState(false);
+  const [showOutline, setShowOutline] = useState(true);
+  const [showDmlFilter, setShowDmlFilter] = useState(true);
   const [showRuler, setShowRuler] = useState(false);
-  const [showCallHierarchy, setShowCallHierarchy] = useState(false);
+  const [showCallHierarchy, setShowCallHierarchy] = useState(true);
+  const [showHelper, setShowHelper] = useState(false);
 
   // ---- parsed line data ----
   const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
@@ -337,10 +338,11 @@ export default function App() {
     setError("");
     setSelectedLine(null);
     setHighlightedLine(null);
-    setShowOutline(false);
-    setShowDmlFilter(false);
+    setShowOutline(true);
+    setShowDmlFilter(true);
     setShowRuler(false);
-    setShowCallHierarchy(false);
+    setShowCallHierarchy(true);
+    setShowHelper(false);
   };
 
   const handleFileUpload = (e) => {
@@ -366,27 +368,31 @@ export default function App() {
   return (
     <div style={styles.container}>
 
-      <header style={styles.header}>
-        <h1 style={styles.title}>React File Text Viewer</h1>
-        <p style={styles.subtitle}>Upload any plain text file to view its contents instantly.</p>
-      </header>
+      {!fileText && (
+        <header style={styles.header}>
+          <h1 style={styles.title}>React File Text Viewer</h1>
+          <p style={styles.subtitle}>Upload any plain text file to view its contents instantly.</p>
+        </header>
+      )}
 
       <main style={styles.main}>
 
         {/* Upload area */}
-        <div style={styles.uploadArea}>
-          <label htmlFor="file-picker" style={styles.uploadButton}>
-            Choose Text File
-          </label>
-          <input
-            id="file-picker"
-            type="file"
-            accept=".txt,.md,.json,.csv,.log,.rpgle,.sqlrpgle"
-            onChange={handleFileUpload}
-            style={styles.hiddenInput}
-          />
-          {fileName && <span style={styles.fileName}>📄 {fileName}</span>}
-        </div>
+        {!fileText && (
+          <div style={styles.uploadArea}>
+            <label htmlFor="file-picker" style={styles.uploadButton}>
+              Choose Text File
+            </label>
+            <input
+              id="file-picker"
+              type="file"
+              accept=".txt,.md,.json,.csv,.log,.rpgle,.sqlrpgle"
+              onChange={handleFileUpload}
+              style={styles.hiddenInput}
+            />
+            {fileName && <span style={styles.fileName}>📄 {fileName}</span>}
+          </div>
+        )}
 
         {error && <div style={styles.errorBox}>{error}</div>}
 
@@ -504,43 +510,86 @@ export default function App() {
         )
       }
 
-      {/* FAB group — Outline / DML / Ruler toggles ที่ bottom-left */}
-      {fileText && (
-        <div style={styles.fabGroup}>
-          <button
-            onClick={() => setShowRuler((v) => !v)}
-            style={{ ...styles.fabButton, ...(showRuler ? styles.fabButtonActive : {}) }}
-            title="Toggle column ruler"
-          >
-            Ruler
-          </button>
-          <button
-            onClick={() => setShowDmlFilter((v) => !v)}
-            style={{ ...styles.fabButton, ...(showDmlFilter ? styles.fabButtonActive : {}) }}
-            title="Toggle DML filter"
-          >
-            DML
-          </button>
-          <button
-            onClick={() => setShowOutline((v) => !v)}
-            style={{ ...styles.fabButton, ...(showOutline ? styles.fabButtonActive : {}) }}
-            title="Toggle outline panel"
-          >
-            Outline
-          </button>
-          <button
-            onClick={() => setShowCallHierarchy((v) => !v)}
-            style={{ ...styles.fabButton, ...(showCallHierarchy ? styles.fabButtonActive : {}) }}
-            title="Toggle call hierarchy"
-          >
-            Calls
-          </button>
+      {/* Helper panel — shortcuts for scope-block popup */}
+      {showHelper && (
+        <div style={styles.helperOverlay} onClick={() => setShowHelper(false)}>
+          <div style={styles.helperPanel} onClick={(e) => e.stopPropagation()}>
+            <div style={{ ...styles.outlinePanelHeader, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span>Keyboard Shortcuts</span>
+              <button onClick={() => setShowHelper(false)} style={styles.popupClose} aria-label="Close">✕</button>
+            </div>
+            <div style={{ overflow: "auto", height: "calc(50vh - 2.5rem)" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
+                <tbody>
+                  {[
+                    ["Alt + Click", "Open scope-block popup"],
+                    ["r / R", "Open popup on focused line"],
+                    ["พ / ฑ", "Open popup (Thai keyboard)"],
+                    ["Click marker dot", "Open popup on that line"],
+                    ["Escape", "Close popup"],
+                    ["Click overlay", "Close popup"],
+                    ["Click ✕", "Close popup"],
+                    ["Click line", "Highlight line"],
+                    ["Click same line", "Remove highlight"],
+                  ].map(([key, desc]) => (
+                    <tr key={key} style={{ borderBottom: "1px solid #f0f0f0" }}>
+                      <td style={{ padding: "0.5rem 1rem", fontFamily: "monospace", color: "#3b5bdb", whiteSpace: "nowrap", fontWeight: "600" }}>{key}</td>
+                      <td style={{ padding: "0.5rem 1rem", color: "#444" }}>{desc}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 
+      {/* FAB group — Outline / DML / Ruler toggles ที่ bottom-left */}
+      <div style={styles.fabGroup}>
+        <button
+          onClick={() => setShowHelper((v) => !v)}
+          style={{ ...styles.fabButton, ...(showHelper ? styles.fabButtonActive : {}) }}
+          title="Show keyboard shortcuts"
+        >
+          Help
+        </button>
+        {fileText && (
+          <>
+            <button
+              onClick={() => setShowRuler((v) => !v)}
+              style={{ ...styles.fabButton, ...(showRuler ? styles.fabButtonActive : {}) }}
+              title="Toggle column ruler"
+            >
+              Ruler
+            </button>
+            <button
+              onClick={() => setShowDmlFilter((v) => !v)}
+              style={{ ...styles.fabButton, ...(showDmlFilter ? styles.fabButtonActive : {}) }}
+              title="Toggle DML filter"
+            >
+              DML
+            </button>
+            <button
+              onClick={() => setShowOutline((v) => !v)}
+              style={{ ...styles.fabButton, ...(showOutline ? styles.fabButtonActive : {}) }}
+              title="Toggle outline panel"
+            >
+              Outline
+            </button>
+            <button
+              onClick={() => setShowCallHierarchy((v) => !v)}
+              style={{ ...styles.fabButton, ...(showCallHierarchy ? styles.fabButtonActive : {}) }}
+              title="Toggle call hierarchy"
+            >
+              Calls
+            </button>
+          </>
+        )}
+      </div>
+
       {/* Outline / Symbol Tree panel */}
       {showOutline && fileText && (
-        <div style={styles.outlinePanel}>
+        <div style={{ ...styles.outlinePanel, top: "1rem", right: "1.5rem" }}>
           <div style={styles.outlinePanelHeader}>{fileName}</div>
           {subroutineIndex.length === 0 ? (
             <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
@@ -566,7 +615,7 @@ export default function App() {
 
       {/* Smart Search & Filter panel */}
       {showDmlFilter && fileText && (
-        <div style={{ ...styles.outlinePanel, top: "1rem", right: "15rem" }}>
+        <div style={{ ...styles.outlinePanel, top: "auto", bottom: "2rem", right: "1.5rem" }}>
           <div style={styles.outlinePanelHeader}>DML Operations</div>
           {dmlLines.length === 0 ? (
             <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
@@ -601,7 +650,7 @@ export default function App() {
 
       {/* Call Hierarchy panel */}
       {showCallHierarchy && fileText && (
-        <div style={{ ...styles.outlinePanel, top: "1rem", right: "29rem" }}>
+        <div style={{ ...styles.outlinePanel, top: "1rem", left: "1.5rem", right: "auto" }}>
           <div style={styles.outlinePanelHeader}>Call Hierarchy</div>
           {subroutineIndex.length === 0 ? (
             <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
@@ -834,7 +883,7 @@ const styles = {
     top: "1rem",
     right: "1rem",
     width: "220px",
-    maxHeight: "60vh",
+    maxHeight: "33vh",
     overflow: "auto",
     backgroundColor: "#fff",
     border: "1px solid #e1e4e8",
@@ -896,5 +945,29 @@ const styles = {
     backgroundColor: "#3b5bdb",
     color: "#fff",
     borderColor: "#3b5bdb",
+  },
+
+  // ---- Helper panel ----
+  helperOverlay: {
+    position: "fixed",
+    inset: 0,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    zIndex: 1000,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  helperPanel: {
+    width: "75vw",
+    height: "50vh",
+    backgroundColor: "#fff",
+    border: "1px solid #e1e4e8",
+    borderRadius: "10px",
+    boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
+    fontFamily: "system-ui, -apple-system, sans-serif",
+    fontSize: "0.85rem",
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
   },
 };
