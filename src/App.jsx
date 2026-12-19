@@ -158,12 +158,14 @@ function SubroutineBar({ color }) {
 }
 
 /** จุดกลมแสดง marker (IF/ELSE/END เป็นต้น) */
-function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle }) {
+function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle, onClick }) {
   return (
     <div
+      onClick={onClick}
       style={{
         ...styles.markerDot,
         backgroundColor: visible ? color : "transparent",
+        cursor: onClick ? "pointer" : "default",
         ...extraStyle,
       }}
     />
@@ -277,7 +279,7 @@ export default function App() {
 
     const allowed = /(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i;
     if (!allowed.test(file.name)) {
-      setError("Please upload a text-based file (.txt, .md, .json, .csv, .log, .rpgle)");
+      setError("Please upload a text-based file (.txt, .md, .json, .csv, .log, .rpgle, .sqlrpgle)");
       return;
     }
 
@@ -327,7 +329,6 @@ export default function App() {
             </div>
 
             {lineInfo.map(({ text, colorScope, backgroundColor, marker, subRoutineColor }, index) => {
-              const isSelected = selectedLine?.index === index;
               const isHighlighted = highlightedLine === index;
               return (
                 <div
@@ -350,7 +351,11 @@ export default function App() {
                   }}
                 >
                   <SubroutineBar color={subRoutineColor} />
-                  <MarkerDot visible={marker} style={{ marginLeft: "1rem" }} />
+                  <MarkerDot
+                    visible={marker}
+                    style={{ marginLeft: "1rem" }}
+                    onClick={marker ? (e) => { e.stopPropagation(); toggleLine(index); } : undefined}
+                  />
                   <LineContent
                     colorScope={colorScope}
                     text={text}

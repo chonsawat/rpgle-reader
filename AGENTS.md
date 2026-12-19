@@ -98,7 +98,6 @@ backgroundColor = colorScope !== 0
 ### Line selection (popup trigger)
 - **Alt+Click** on any line, or pressing `r` / `R` / `พ` / `ฑ` while a line is focused, calls `toggleLine(index)`.
 - `toggleLine` sets `selectedLine = { index }`, or clears it to `null` if the same line is clicked again.
-- A selected line gets a `1px solid #0070f3` outline on the row `<div>`. *(The right-side bar is driven by `highlightedLine`, not `selectedLine`.)*
 - Selecting a line opens the scope-block popup (driven by `selectedLine`).
 - **Escape**, clicking the overlay, or clicking the ✕ button clears `selectedLine` and closes the popup.
 - Background scroll is locked (`document.body.style.overflow = "hidden"`) while `selectedLine` is set.
