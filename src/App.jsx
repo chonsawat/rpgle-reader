@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { safeSubstrRune } from "./utils/rpgle";
 import './App.css'
 
@@ -247,6 +247,7 @@ export default function App() {
   const [altHeld, setAltHeld] = useState(false);
   const [showOutline, setShowOutline] = useState(false);
   const [showDmlFilter, setShowDmlFilter] = useState(false);
+  const [showRuler, setShowRuler] = useState(false);
 
   // ---- parsed line data ----
   const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
@@ -321,6 +322,7 @@ export default function App() {
     setHighlightedLine(null);
     setShowOutline(false);
     setShowDmlFilter(false);
+    setShowRuler(false);
   };
 
   const handleFileUpload = (e) => {
@@ -388,14 +390,34 @@ export default function App() {
               >
                 DML
               </button>
+              <button
+                onClick={() => setShowRuler((v) => !v)}
+                style={styles.outlineButton}
+              >
+                Ruler
+              </button>
               <button onClick={clearAll} style={styles.clearButton}>Clear</button>
             </div>
 
             {lineInfo.map(({ text, colorScope, backgroundColor, marker, subRoutineColor }, index) => {
               const isHighlighted = highlightedLine === index;
               return (
+                <React.Fragment key={index}>
+                {/* แสดง ruler เหนือบรรทัดที่ถูก highlight เมื่อเปิด Ruler */}
+                {showRuler && isHighlighted && (
+                  <div style={{ ...styles.lineRow, backgroundColor: "#f0f4ff", borderBottom: "1px solid #c8d8ff", overflowX: "auto" }}>
+                    <div style={{ width: "5px", flexShrink: 0 }} />
+                    <div style={{ width: "10px", marginLeft: "1rem", flexShrink: 0 }} />
+                    {/* ghost DBG label — invisible แต่ขนาดเท่ากัน เพื่อ align */}
+                    <pre style={{ ...styles.textArea, padding: "2px", paddingLeft: "4px", paddingRight: "4px", borderRadius: "6px", visibility: "hidden", flexShrink: 0 }}>DBG000</pre>
+                    {/* ruler text — ใช้ style เดียวกับ text pre ใน LineContent */}
+                    <pre style={{ ...styles.textArea, flex: 1, width: "100%", height: "100%", marginLeft: "1rem", paddingLeft: "0.5rem", paddingTop: "2px", paddingBottom: "2px", marginRight: "0.5rem", whiteSpace: "pre", color: "#3b5bdb" }}>
+                      {/* {"1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+---10----+---11--"}{"\n"} */}
+                      {"     CL0N01Factor1+++++++Opcode(E)+Factor2+++++++Result++++++++Len++D+HiLoEq....Comments"}
+                    </pre>
+                  </div>
+                )}
                 <div
-                  key={index}
                   data-line-index={index}
                   tabIndex={0}
                   onClick={(e) => {
@@ -428,6 +450,7 @@ export default function App() {
                   />
                   <HighlightSelected visible={isHighlighted} />
                 </div>
+                </React.Fragment>
               );
             })}
 
