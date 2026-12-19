@@ -378,24 +378,6 @@ export default function App() {
 
             <div style={styles.displayHeader}>
               <span>File Contents</span>
-              <button
-                onClick={() => setShowOutline((v) => !v)}
-                style={styles.outlineButton}
-              >
-                Outline
-              </button>
-              <button
-                onClick={() => setShowDmlFilter((v) => !v)}
-                style={styles.outlineButton}
-              >
-                DML
-              </button>
-              <button
-                onClick={() => setShowRuler((v) => !v)}
-                style={styles.outlineButton}
-              >
-                Ruler
-              </button>
               <button onClick={clearAll} style={styles.clearButton}>Clear</button>
             </div>
 
@@ -503,6 +485,33 @@ export default function App() {
           </div>
         )
       }
+
+      {/* FAB group — Outline / DML / Ruler toggles ที่ bottom-left */}
+      {fileText && (
+        <div style={styles.fabGroup}>
+          <button
+            onClick={() => setShowRuler((v) => !v)}
+            style={{ ...styles.fabButton, ...(showRuler ? styles.fabButtonActive : {}) }}
+            title="Toggle column ruler"
+          >
+            Ruler
+          </button>
+          <button
+            onClick={() => setShowDmlFilter((v) => !v)}
+            style={{ ...styles.fabButton, ...(showDmlFilter ? styles.fabButtonActive : {}) }}
+            title="Toggle DML filter"
+          >
+            DML
+          </button>
+          <button
+            onClick={() => setShowOutline((v) => !v)}
+            style={{ ...styles.fabButton, ...(showOutline ? styles.fabButtonActive : {}) }}
+            title="Toggle outline panel"
+          >
+            Outline
+          </button>
+        </div>
+      )}
 
       {/* Outline / Symbol Tree panel */}
       {showOutline && fileText && (
@@ -789,5 +798,33 @@ const styles = {
     color: "#0070f3",
     cursor: "pointer",
     fontSize: "0.85rem",
+  },
+
+  // ---- FAB button group ----
+  fabGroup: {
+    position: "fixed",
+    bottom: "1.5rem",
+    left: "1.5rem",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.5rem",
+    zIndex: 950,
+  },
+  fabButton: {
+    padding: "0.45rem 1rem",
+    borderRadius: "20px",
+    border: "1px solid #c8d8ff",
+    backgroundColor: "#fff",
+    color: "#3b5bdb",
+    cursor: "pointer",
+    fontSize: "0.8rem",
+    fontWeight: "600",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
+    textAlign: "center",
+  },
+  fabButtonActive: {
+    backgroundColor: "#3b5bdb",
+    color: "#fff",
+    borderColor: "#3b5bdb",
   },
 };
