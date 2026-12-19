@@ -40,6 +40,8 @@ function parseLines(fileText) {
     const text = rawLine.toUpperCase();
     let colorScope = scope;
     let marker = false;
+    let isOpenMarker = false;
+    let isCloseMarker = false;
 
     const isLongEnough = text.length > 25 && text.length > 6;
     const isComment = safeSubstrRune(text, 6, 1) === "*";
@@ -49,12 +51,14 @@ function parseLines(fileText) {
 
       if (opIs(operator, "IF", "DO", "FOR", "MONITOR", "SELECT")) {
         marker = true;
+        isOpenMarker = true;
         scope += 1;
         colorScope = scope;
       } else if (opIs(operator, "ELSE", "WHEN", "OTHER")) {
         marker = true;
       } else if (opIs(operator, "END") && !opIs(operator, "ENDSR", "ENDCS")) {
         marker = true;
+        isCloseMarker = true;
         colorScope = scope; // capture pre-decrement value (the closing END belongs to this scope)
         scope -= 1;
       }
@@ -80,6 +84,8 @@ function parseLines(fileText) {
       colorScope,
       backgroundColor: scopeBackground(colorScope),
       marker,
+      isOpenMarker,
+      isCloseMarker,
       subRoutineName,
       subRoutineColor: lineSubRoutineColor,
     };
@@ -93,7 +99,7 @@ function parseLines(fileText) {
 /**
  * ส่งคืน index start/end ของ block ที่จะแสดงใน popup
  *
- * Case A (colorScope > 0)      — เดินออกในขณะที่ colorScope >= base
+ * Case A (colorScope > 0)      — เดินหา isOpenMarker/isCloseMarker ที่ colorScope === base
  * Case B (scope 0, inside SR)  — จำกัดในช่วง BEGSR…ENDSR
  * Case C (scope 0, Main)       — เดินออกตราบที่ไม่เข้า subroutine อื่น
  */
@@ -115,9 +121,24 @@ function getPopupRange(lineInfo, clickedIndex) {
     : "";
 
   if (base > 0) {
-    // Case A
-    while (start > 0 && lineInfo[start - 1].colorScope >= base) start--;
-    while (end < lineInfo.length - 1 && lineInfo[end + 1].colorScope >= base) end++;
+    // Case A — walk to the nearest open/close boundary at exactly colorScope === base.
+    // If the clicked line itself is the opener/closer, it is already the boundary — don't walk past it.
+    if (!clicked.isOpenMarker) {
+      while (start > 0) {
+        const prev = lineInfo[start - 1];
+        if (prev.colorScope < base) break;          // stepped outside the enclosing block
+        if (prev.colorScope === base && prev.isOpenMarker) { start--; break; } // found this block's opener
+        start--;
+      }
+    }
+    if (!clicked.isCloseMarker) {
+      while (end < lineInfo.length - 1) {
+        const next = lineInfo[end + 1];
+        if (next.colorScope < base) break;          // stepped outside the enclosing block
+        if (next.colorScope === base && next.isCloseMarker) { end++; break; } // found this block's closer
+        end++;
+      }
+    }
   } else if (clicked.subRoutineName !== "" || isEndsrLine) {
     // Case B
     const srTarget = clicked.subRoutineName || endsrSrName;
