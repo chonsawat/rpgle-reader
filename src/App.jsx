@@ -248,6 +248,7 @@ export default function App() {
   const [showOutline, setShowOutline] = useState(false);
   const [showDmlFilter, setShowDmlFilter] = useState(false);
   const [showRuler, setShowRuler] = useState(false);
+  const [showCallHierarchy, setShowCallHierarchy] = useState(false);
 
   // ---- parsed line data ----
   const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
@@ -267,6 +268,22 @@ export default function App() {
       .filter((info) => /^(WRITE|UPDATE|DELETE)/.test(info.operator)),
     [lineInfo]
   );
+
+  // ---- call map สำหรับ Call Hierarchy panel ----
+  const callMap = useMemo(() => {
+    const map = {};
+    // เริ่มต้น map ด้วยทุก SR ที่พบ
+    subroutineIndex.forEach((info) => { map[info.subRoutineName] = []; });
+    lineInfo.forEach((info) => {
+      if (info.subRoutineName && /^EXSR/.test(info.operator)) {
+        const target = safeSubstrRune(info.text, 35, 10).trim();
+        if (target && !map[info.subRoutineName].includes(target)) {
+          map[info.subRoutineName].push(target);
+        }
+      }
+    });
+    return map;
+  }, [lineInfo, subroutineIndex]);
 
   // ---- popup block ----
   let popupLines = [];
@@ -323,6 +340,7 @@ export default function App() {
     setShowOutline(false);
     setShowDmlFilter(false);
     setShowRuler(false);
+    setShowCallHierarchy(false);
   };
 
   const handleFileUpload = (e) => {
@@ -510,6 +528,13 @@ export default function App() {
           >
             Outline
           </button>
+          <button
+            onClick={() => setShowCallHierarchy((v) => !v)}
+            style={{ ...styles.fabButton, ...(showCallHierarchy ? styles.fabButtonActive : {}) }}
+            title="Toggle call hierarchy"
+          >
+            Calls
+          </button>
         </div>
       )}
 
@@ -570,6 +595,51 @@ export default function App() {
                 </button>
               );
             })
+          )}
+        </div>
+      )}
+
+      {/* Call Hierarchy panel */}
+      {showCallHierarchy && fileText && (
+        <div style={{ ...styles.outlinePanel, top: "1rem", right: "29rem" }}>
+          <div style={styles.outlinePanelHeader}>Call Hierarchy</div>
+          {subroutineIndex.length === 0 ? (
+            <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
+              No subroutines found
+            </div>
+          ) : (
+            subroutineIndex.map((info) => (
+              <div key={info.lineIndex} style={{ borderBottom: "1px solid #f0f0f0" }}>
+                <button
+                  style={styles.outlineItem}
+                  onClick={() => {
+                    const el = document.querySelector(`[data-line-index="${info.lineIndex}"]`);
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                    toggleHighlight(info.lineIndex);
+                  }}
+                >
+                  {info.subRoutineName}
+                </button>
+                {(callMap[info.subRoutineName] || []).map((callee) => {
+                  const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
+                  return (
+                    <button
+                      key={callee}
+                      style={{ ...styles.outlineItem, paddingLeft: "1.5rem", color: "#57606a", fontSize: "0.8rem" }}
+                      onClick={() => {
+                        if (calleeInfo) {
+                          const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
+                          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                          toggleHighlight(calleeInfo.lineIndex);
+                        }
+                      }}
+                    >
+                      ↳ {callee}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
           )}
         </div>
       )}
