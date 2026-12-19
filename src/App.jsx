@@ -435,6 +435,7 @@ export default function App() {
                         pre={styles.popupPre}
                         backgroundColor={line.backgroundColor}
                       />
+                      <HighlightSelected visible={highlightedLine === line.index} />
                     </div>
                   );
                 })}
