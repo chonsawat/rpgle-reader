@@ -245,7 +245,8 @@ export default function App() {
   const [selectedLine, setSelectedLine] = useState(null); // { index } | null
   const [highlightedLine, setHighlightedLine] = useState(null);
   const [altHeld, setAltHeld] = useState(false);
-  const [showOutline, setShowOutline] = useState(true);
+  const [showOutline, setShowOutline] = useState(false);
+  const [showDmlFilter, setShowDmlFilter] = useState(false);
 
   // ---- parsed line data ----
   const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
@@ -255,6 +256,14 @@ export default function App() {
     () => lineInfo
       .map((info, i) => ({ ...info, lineIndex: i }))
       .filter((info) => info.operator === "BEGSR"),
+    [lineInfo]
+  );
+
+  // ---- DML lines สำหรับ Smart Search panel ----
+  const dmlLines = useMemo(
+    () => lineInfo
+      .map((info, i) => ({ ...info, lineIndex: i }))
+      .filter((info) => /^(WRITE|UPDATE|DELETE)/.test(info.operator)),
     [lineInfo]
   );
 
@@ -310,7 +319,8 @@ export default function App() {
     setError("");
     setSelectedLine(null);
     setHighlightedLine(null);
-    setShowOutline(true);
+    setShowOutline(false);
+    setShowDmlFilter(false);
   };
 
   const handleFileUpload = (e) => {
@@ -371,6 +381,12 @@ export default function App() {
                 style={styles.outlineButton}
               >
                 Outline
+              </button>
+              <button
+                onClick={() => setShowDmlFilter((v) => !v)}
+                style={styles.outlineButton}
+              >
+                DML
               </button>
               <button onClick={clearAll} style={styles.clearButton}>Clear</button>
             </div>
@@ -487,6 +503,41 @@ export default function App() {
                 {info.subRoutineName}
               </button>
             ))
+          )}
+        </div>
+      )}
+
+      {/* Smart Search & Filter panel */}
+      {showDmlFilter && fileText && (
+        <div style={{ ...styles.outlinePanel, top: "1rem", right: "15rem" }}>
+          <div style={styles.outlinePanelHeader}>DML Operations</div>
+          {dmlLines.length === 0 ? (
+            <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
+              No WRITE / UPDATE / DELETE found
+            </div>
+          ) : (
+            dmlLines.map((info) => {
+              const factor2 = safeSubstrRune(info.text, 35, 10).trim();
+              return (
+                <button
+                  key={info.lineIndex}
+                  style={styles.outlineItem}
+                  onClick={() => {
+                    const el = document.querySelector(`[data-line-index="${info.lineIndex}"]`);
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                    toggleHighlight(info.lineIndex);
+                  }}
+                >
+                  <span style={{ color: "#57606a", fontSize: "0.8rem", display: "block" }}>
+                    #{String(info.lineIndex + 1).padStart(4, "0")}
+                  </span>
+                  <span style={{ fontWeight: "600", display: "block" }}>{info.operator}</span>
+                  {factor2 && (
+                    <span style={{ color: "#57606a", fontSize: "0.8rem", display: "block" }}>{factor2}</span>
+                  )}
+                </button>
+              );
+            })
           )}
         </div>
       )}
