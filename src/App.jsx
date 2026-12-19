@@ -589,7 +589,7 @@ export default function App() {
 
       {/* Outline / Symbol Tree panel */}
       {showOutline && fileText && (
-        <div style={{ ...styles.outlinePanel, top: "1rem", right: "1.5rem" }}>
+        <div style={{ ...styles.outlinePanel, top: "2.5rem", right: "1.5rem" }}>
           <div style={styles.outlinePanelHeader}>{fileName}</div>
           {subroutineIndex.length === 0 ? (
             <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
@@ -650,7 +650,7 @@ export default function App() {
 
       {/* Call Hierarchy panel */}
       {showCallHierarchy && fileText && (
-        <div style={{ ...styles.outlinePanel, top: "1rem", left: "1.5rem", right: "auto" }}>
+        <div style={{ ...styles.outlinePanel, top: "2.5rem", left: "1.5rem", right: "auto" }}>
           <div style={styles.outlinePanelHeader}>Call Hierarchy</div>
           {subroutineIndex.length === 0 ? (
             <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
