@@ -26,3 +26,4 @@ dist-ssr
 dev-dist
 rpgle-reader-src.zip
 package-lock.json
+.obsidian/
