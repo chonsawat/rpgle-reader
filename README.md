@@ -1,19 +1,18 @@
-# React + Vite
+# RPGLE Reader (Tranditional)
+This PWA was written in `Reactjs` + `Vite` so build by
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+1. `npm install` to install node module
+2. `npm run build` to build app
+3. `npm run preview` to open builded app on web
+4. Install the web into app (PWA) - now you can use offline
 
 ## Example
+Color for each subroutine
 ![alt text](./README/image.png)
+
+Popup condition (focus on selected scope)
+1. `Click` the marker in front of line
+2. Select line then press `r`
+3. Hold `Alt` then `Click`
+
+![alt text](<README/Screenshot (58).png>)
