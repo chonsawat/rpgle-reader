@@ -59,8 +59,9 @@ function parseLines(fileText) {
     const isLongEnough = text.length > 25 && text.length > 6;
     const isComment = safeSubstrRune(text, 6, 1) === "*";
 
+    let operator = "";
     if (isLongEnough && !isComment) {
-      const operator = safeSubstrRune(text, 25, 10).trim();
+      operator = safeSubstrRune(text, 25, 10).trim();
       const kind = classifyOperator(operator);
 
       marker        = kind.marker;
@@ -95,6 +96,7 @@ function parseLines(fileText) {
       isCloseMarker,
       subRoutineName,
       subRoutineColor: lineSubRoutineColor,
+      operator,
     };
   });
 }
@@ -243,9 +245,18 @@ export default function App() {
   const [selectedLine, setSelectedLine] = useState(null); // { index } | null
   const [highlightedLine, setHighlightedLine] = useState(null);
   const [altHeld, setAltHeld] = useState(false);
+  const [showOutline, setShowOutline] = useState(true);
 
   // ---- parsed line data ----
   const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
+
+  // ---- subroutine index สำหรับ Outline panel ----
+  const subroutineIndex = useMemo(
+    () => lineInfo
+      .map((info, i) => ({ ...info, lineIndex: i }))
+      .filter((info) => info.operator === "BEGSR"),
+    [lineInfo]
+  );
 
   // ---- popup block ----
   let popupLines = [];
@@ -299,6 +310,7 @@ export default function App() {
     setError("");
     setSelectedLine(null);
     setHighlightedLine(null);
+    setShowOutline(true);
   };
 
   const handleFileUpload = (e) => {
@@ -354,6 +366,12 @@ export default function App() {
 
             <div style={styles.displayHeader}>
               <span>File Contents</span>
+              <button
+                onClick={() => setShowOutline((v) => !v)}
+                style={styles.outlineButton}
+              >
+                Outline
+              </button>
               <button onClick={clearAll} style={styles.clearButton}>Clear</button>
             </div>
 
@@ -362,6 +380,7 @@ export default function App() {
               return (
                 <div
                   key={index}
+                  data-line-index={index}
                   tabIndex={0}
                   onClick={(e) => {
                     if (e.altKey) { toggleLine(index); }
@@ -445,6 +464,32 @@ export default function App() {
           </div>
         )
       }
+
+      {/* Outline / Symbol Tree panel */}
+      {showOutline && fileText && (
+        <div style={styles.outlinePanel}>
+          <div style={styles.outlinePanelHeader}>{fileName}</div>
+          {subroutineIndex.length === 0 ? (
+            <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
+              No subroutines found
+            </div>
+          ) : (
+            subroutineIndex.map((info) => (
+              <button
+                key={info.lineIndex}
+                style={styles.outlineItem}
+                onClick={() => {
+                  const el = document.querySelector(`[data-line-index="${info.lineIndex}"]`);
+                  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                  toggleHighlight(info.lineIndex);
+                }}
+              >
+                {info.subRoutineName}
+              </button>
+            ))
+          )}
+        </div>
+      )}
 
     </div >
   );
@@ -628,5 +673,47 @@ const styles = {
     lineHeight: "1.5",
     whiteSpace: "pre",
     wordBreak: "normal",
+  },
+
+  // ---- Outline panel ----
+  outlinePanel: {
+    position: "fixed",
+    top: "1rem",
+    right: "1rem",
+    width: "220px",
+    maxHeight: "60vh",
+    overflow: "auto",
+    backgroundColor: "#fff",
+    border: "1px solid #e1e4e8",
+    borderRadius: "8px",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.12)",
+    zIndex: 900,
+    fontFamily: "system-ui, -apple-system, sans-serif",
+    fontSize: "0.85rem",
+  },
+  outlinePanelHeader: {
+    padding: "0.5rem 0.75rem",
+    fontWeight: "600",
+    borderBottom: "1px solid #e1e4e8",
+    color: "#111",
+    wordBreak: "break-all",
+  },
+  outlineItem: {
+    display: "block",
+    padding: "0.3rem 0.75rem",
+    cursor: "pointer",
+    color: "#0070f3",
+    background: "none",
+    border: "none",
+    width: "100%",
+    textAlign: "left",
+    fontSize: "0.85rem",
+  },
+  outlineButton: {
+    background: "none",
+    border: "none",
+    color: "#0070f3",
+    cursor: "pointer",
+    fontSize: "0.85rem",
   },
 };
