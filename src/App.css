@@ -10,3 +10,8 @@
 .popupRow:hover {
     background-color: #dbdbdb56;
 }
+
+.markerDot:hover {
+    cursor: pointer;
+    background-color: #ffcde3 !important;
+}

@@ -161,6 +161,7 @@ function SubroutineBar({ color }) {
 function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle, onClick }) {
   return (
     <div
+      className="markerDot"
       onClick={onClick}
       style={{
         ...styles.markerDot,
