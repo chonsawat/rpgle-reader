@@ -19,7 +19,7 @@ No test framework is configured.
 
 ## Architecture
 
-- `src/App.jsx` — single component, all logic and UI; inline `styles` object (no CSS modules/Tailwind)
+- `src/App.jsx` — single component, all logic and UI; inline `styles` object (no CSS modules/Tailwind); imports `src/App.css` for className-based rules (`.line-row`, `.subroutineMarker`, `.markerDot`, `.popupRow`)
 - `src/utils/rpgle.js` — ES module with `safeSubstrRune`, `unique`, `pad3`
 - `src/convert.js` — standalone CJS Node script (`require`); **not part of the Vite bundle** despite sitting in `src/`
 
@@ -54,6 +54,8 @@ Each line is processed in document order with a running `scope` counter (starts 
 | `colorScope` | Scope level used to compute background colour |
 | `backgroundColor` | RGBA colour string (empty string at scope 0) |
 | `marker` | `true` when the line carries a structural keyword (IF/DO/FOR/MONITOR/SELECT, ELSE/WHEN/OTHER, END*) |
+| `isOpenMarker` | `true` when the operator is a scope-opening keyword (IF/DO/FOR/MONITOR/SELECT) |
+| `isCloseMarker` | `true` when the operator is a scope-closing END* keyword (excluding ENDSR) |
 | `subRoutineName` | Name of the currently open subroutine, or `""` |
 | `subRoutineColor` | Random HSL colour assigned to the subroutine bar; captured on ENDSR too (for the closing line) |
 
@@ -112,7 +114,7 @@ backgroundColor = colorScope !== 0
 - Clicking the same line again, pressing **Escape**, or clicking the overlay closes the popup.
 - Background scroll is locked while the popup is open (see line selection above).
 - **Block selection — three cases** based on the clicked line's `colorScope` and subroutine context:
-  - **Case A (`colorScope > 0`):** `base = max(0, clickedLine.colorScope)`. Walk outward while `lineInfo[i].colorScope >= base`; include all such contiguous lines.
+  - **Case A (`colorScope > 0`):** `base = max(0, clickedLine.colorScope)`. Walk backward to the nearest line with `colorScope === base && isOpenMarker` (unless the clicked line itself is the opener); walk forward to the nearest line with `colorScope === base && isCloseMarker` (unless the clicked line itself is the closer). Stop early if any line's `colorScope` drops below `base`.
   - **Case B (`colorScope === 0`, inside a named subroutine or on the ENDSR line):** bound to the BEGSR…ENDSR block of that subroutine. ENDSR detection: `subRoutineName === "" && subRoutineColor !== ""` and the preceding line has a non-empty `subRoutineName`.
   - **Case C (`colorScope === 0`, Main scope):** walk outward while the adjacent line is NOT inside any subroutine (`subRoutineName === "" && subRoutineColor === ""`). Includes higher-DBG lines nested within Main scope.
 - **Popup marker highlight:** within the popup a marker bar is shown in `MARKER_COLOR` only on lines whose `colorScope` equals the clicked line's `colorScope`; all other marker bars are transparent.
