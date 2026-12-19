@@ -43,7 +43,7 @@ No test framework is configured.
 ### File upload
 - Accepted extensions: `.txt`, `.md`, `.json`, `.csv`, `.log`, `.rpgle`, `.sqlrpgle` (case-insensitive).
 - Any other extension is rejected with an error message; no file content is loaded.
-- Uploading a new file resets all state: `fileText`, `fileName`, `error`, `selectedLine`, and `highlightedLine`.
+- Uploading a new file calls `clearAll()`, resetting all state: `fileText`, `fileName`, `error`, `selectedLine`, `highlightedLine`, `showOutline` (→ `true`), `showDmlFilter` (→ `true`), `showRuler` (→ `false`), `showCallHierarchy` (→ `true`), `showHelper` (→ `false`).
 
 ### Line parsing (`lineInfo` memo)
 Each line is processed in document order with a running `scope` counter (starts at 0). Every line produces:
@@ -58,6 +58,7 @@ Each line is processed in document order with a running `scope` counter (starts 
 | `isCloseMarker` | `true` when the operator is a scope-closing END* keyword (excluding ENDSR) |
 | `subRoutineName` | Name of the currently open subroutine, or `""` |
 | `subRoutineColor` | Random HSL colour assigned to the subroutine bar; captured on ENDSR too (for the closing line) |
+| `operator` | Trimmed operator string extracted from columns 26–35 (or `""` for comment/short lines) |
 
 **Comment skip:** if `safeSubstrRune(text, 6, 1) === "*"` the line is a comment — operator extraction and scope changes are skipped entirely.
 
@@ -127,4 +128,63 @@ Every line prefixes its content with `DBG` + the three-digit zero-padded `colorS
 A thin vertical bar (`MARKER_COLOR = "#db2373"`) is rendered to the left of every line whose `marker === true`. Non-marker lines show a transparent bar of the same dimensions to preserve alignment.
 
 ### Clear button
-Uses `onClick` (single click) to clear all state: `fileText`, `fileName`, `error`, `selectedLine`, and `highlightedLine`.
+Uses `onClick` (single click) to call `clearAll()`, which resets: `fileText`, `fileName`, `error`, `selectedLine`, `highlightedLine`, `showOutline` (→ `true`), `showDmlFilter` (→ `true`), `showRuler` (→ `false`), `showCallHierarchy` (→ `true`), `showHelper` (→ `false`).
+
+### FAB group
+A fixed button group at bottom-left of the viewport. **Help** is always visible. The remaining buttons (**Ruler**, **DML**, **Outline**, **Calls**) are only rendered when a file is loaded (`fileText` is non-empty). Each button toggles its corresponding boolean state; the active button uses `fabButtonActive` styling.
+
+| Button | State toggled | Default |
+|---|---|---|
+| Help | `showHelper` | `false` |
+| Ruler | `showRuler` | `false` |
+| DML | `showDmlFilter` | `true` |
+| Outline | `showOutline` | `true` |
+| Calls | `showCallHierarchy` | `true` |
+
+### Ruler
+- Controlled by `showRuler` state.
+- When enabled, a ruler row is inserted **above** the highlighted line (the line where `highlightedLine === index`).
+- The ruler row mirrors the layout of a normal line row (same widths, invisible DBG ghost label for alignment) and displays the RPGLE fixed-format column header: `"     CL0N01Factor1+++++++Opcode(E)+Factor2+++++++Result++++++++Len++D+HiLoEq....Comments"`.
+- Text colour: `#3b5bdb`; background: `#f0f4ff`; bottom border: `1px solid #c8d8ff`.
+- Only visible for the currently highlighted line.
+
+### Outline panel
+- Controlled by `showOutline` state; displayed top-right when a file is loaded.
+- Header shows `fileName`.
+- Populated by `subroutineIndex` memo: all lines whose `operator === "BEGSR"`, each carrying `{ ...lineInfo, lineIndex }`.
+- Each item is a button showing `subRoutineName`. Clicking it scrolls the matching `[data-line-index]` element into view (smooth, block-center) and calls `toggleHighlight(lineIndex)`.
+- If no subroutines are found, shows "No subroutines found".
+
+### DML / Smart Search panel
+- Controlled by `showDmlFilter` state; displayed bottom-right when a file is loaded.
+- Header: "DML Operations".
+- Populated by `dmlLines` memo: all lines whose `operator` matches `/^(WRITE|UPDATE|DELETE)/`.
+- Each item shows the 1-based line number (`#0001` format), the `operator`, and the Factor2 value extracted via `safeSubstrRune(text, 35, 10).trim()` (columns 36–45).
+- Clicking an item scrolls to the line and calls `toggleHighlight(lineIndex)`.
+- If none found, shows "No WRITE / UPDATE / DELETE found".
+
+### Call Hierarchy panel
+- Controlled by `showCallHierarchy` state; displayed top-left when a file is loaded.
+- Header: "Call Hierarchy".
+- Populated by `callMap` memo: a map of `subRoutineName → string[]` listing all subroutines it calls via `EXSR`.
+  - Initialised with all BEGSR-defined subroutine names (empty arrays).
+  - For every line inside a named subroutine (`subRoutineName !== ""`) whose `operator` starts with `EXSR`, the callee name is read from `safeSubstrRune(text, 35, 10).trim()` (Factor2 columns 36–45) and appended if not already present.
+- Renders each subroutine as a parent button (scrolls + highlights its BEGSR line on click). Under it, each callee is an indented child button (scrolls + highlights the callee's BEGSR line, if found in `subroutineIndex`). Callee is prefixed with `↳`.
+- If no subroutines are found, shows "No subroutines found".
+
+### Helper panel (keyboard shortcuts)
+- Controlled by `showHelper` state; shown as a modal overlay.
+- Clicking the overlay or the ✕ button closes it.
+- Displays a table of keyboard shortcuts:
+
+| Key | Action |
+|---|---|
+| Alt + Click | Open scope-block popup |
+| r / R | Open popup on focused line |
+| พ / ฑ | Open popup (Thai keyboard) |
+| Click marker dot | Open popup on that line |
+| Escape | Close popup |
+| Click overlay | Close popup |
+| Click ✕ | Close popup |
+| Click line | Highlight line |
+| Click same line | Remove highlight |

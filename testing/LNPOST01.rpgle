@@ -236,6 +236,7 @@
      C                   LEAVESR                                            
      C                   ENDIF                                              
      * LOCK AND RETRIEVE LOAN MASTER RECORD                               
+     C*N01Factor1+++++++Opcode(E)+Factor2+++++++Result++++++++Len++D+HiLoEq....Comments
      C     BTACCTNO      CHAIN     LNMASTPF                           92    
      C                   IF        *IN92 = *ON                              
      C                   ADD       1             WTOTERR                    
