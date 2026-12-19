@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { safeSubstrRune } from "./utils/rpgle";
+import './App.css'
 
 const MARKER_COLOR = "#db2373";
 
@@ -14,8 +15,8 @@ function randomHslColor() {
 /** ส่งคืนสีพื้นหลัง RGBA ตาม colorScope (scope 0 → ไม่มีสี) */
 function scopeBackground(colorScope) {
   if (colorScope === 0) return "";
-  const grey  = 255 - ((colorScope % 17) + 1) * 15;
-  const blue  = 250 - Math.floor(colorScope / 17) * 50;
+  const grey = 255 - ((colorScope % 17) + 1) * 15;
+  const blue = 250 - Math.floor(colorScope / 17) * 50;
   return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
 }
 
@@ -31,17 +32,17 @@ function opIs(operator, ...keywords) {
 function parseLines(fileText) {
   const lines = fileText ? fileText.split("\n") : [];
   let scope = 0;
-  let subRoutineName  = "";
+  let subRoutineName = "";
   let subRoutineColor = "";
   let subRoutineEndColor = ""; // held for one line so the ENDSR row gets its colour
 
   return lines.map((rawLine) => {
-    const text   = rawLine.toUpperCase();
+    const text = rawLine.toUpperCase();
     let colorScope = scope;
-    let marker   = false;
+    let marker = false;
 
     const isLongEnough = text.length > 25 && text.length > 6;
-    const isComment    = safeSubstrRune(text, 6, 1) === "*";
+    const isComment = safeSubstrRune(text, 6, 1) === "*";
 
     if (isLongEnough && !isComment) {
       const operator = safeSubstrRune(text, 25, 10).trim();
@@ -59,13 +60,13 @@ function parseLines(fileText) {
       }
 
       if (opIs(operator, "BEGSR")) {
-        subRoutineName  = safeSubstrRune(text, 11, 10).trim();
+        subRoutineName = safeSubstrRune(text, 11, 10).trim();
         subRoutineColor = randomHslColor();
       }
 
       if (opIs(operator, "ENDSR")) {
         subRoutineEndColor = subRoutineColor;
-        subRoutineName  = "";
+        subRoutineName = "";
         subRoutineColor = "";
       }
     }
@@ -97,10 +98,10 @@ function parseLines(fileText) {
  * Case C (scope 0, Main)       — เดินออกตราบที่ไม่เข้า subroutine อื่น
  */
 function getPopupRange(lineInfo, clickedIndex) {
-  const clicked  = lineInfo[clickedIndex];
-  const base     = Math.max(0, clicked.colorScope);
-  let start      = clickedIndex;
-  let end        = clickedIndex;
+  const clicked = lineInfo[clickedIndex];
+  const base = Math.max(0, clicked.colorScope);
+  let start = clickedIndex;
+  let end = clickedIndex;
 
   // Detect ENDSR: subRoutineName is cleared but subRoutineColor is still set
   const isEndsrLine =
@@ -169,16 +170,31 @@ function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle }) {
   );
 }
 
+/** Highlight bar shown on the right side of a selected line */
+function HighlightSelected({ visible, color = MARKER_COLOR }) {
+  return (
+    <div
+      style={{
+        ...styles.subRoutineBar,
+        backgroundColor: visible ? color : "transparent",
+        borderRadius: visible ? "0px" : "50%",
+        marginLeft: "auto",
+        marginRight: "0.25rem",
+      }}
+    />
+  );
+}
+
 /** DBGxxx badge + line text, ใช้ร่วมกันทั้ง main list และ popup */
 function LineContent({ colorScope, text, marker, pre, backgroundColor }) {
-  const bold     = { fontWeight: marker ? "bold" : "normal" };
+  const bold = { fontWeight: marker ? "bold" : "normal" };
   const preStyle = pre || styles.textArea;
   return (
     <>
       <pre style={{ ...preStyle, ...bold, padding: "2spx", borderRadius: "6px", backgroundColor }}>
         DBG{String(colorScope).padStart(3, "0")}
       </pre>
-      <pre style={{ ...preStyle, ...bold, flex: 1, width: "100%", height: "100%", backgroundColor, marginLeft: "1rem", paddingLeft: "0.5rem", paddingTop: "2px", paddingBottom: "2px"}}>
+      <pre style={{ ...preStyle, ...bold, flex: 1, width: "100%", height: "100%", backgroundColor, marginLeft: "1rem", paddingLeft: "0.5rem", paddingTop: "2px", paddingBottom: "2px", marginRight: "0.5rem" }}>
         {text}
       </pre>
     </>
@@ -190,27 +206,28 @@ function LineContent({ colorScope, text, marker, pre, backgroundColor }) {
 // ---------------------------------------------------------------------------
 
 export default function App() {
-  const [fileText,     setFileText]     = useState("");
-  const [fileName,     setFileName]     = useState("");
-  const [error,        setError]        = useState("");
+  const [fileText, setFileText] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [error, setError] = useState("");
   const [selectedLine, setSelectedLine] = useState(null); // { index } | null
-  const [ctrlHeld,     setCtrlHeld]     = useState(false);
+  const [highlightedLine, setHighlightedLine] = useState(null);
+  const [altHeld, setAltHeld] = useState(false);
 
   // ---- parsed line data ----
   const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
 
   // ---- popup block ----
   let popupLines = [];
-  let popupBase  = 0;
+  let popupBase = 0;
 
   if (selectedLine && lineInfo[selectedLine.index]) {
     const { start, end, endsrSrName } = getPopupRange(lineInfo, selectedLine.index);
     const clicked = lineInfo[selectedLine.index];
 
-    popupBase  = Math.max(0, clicked.colorScope);
+    popupBase = Math.max(0, clicked.colorScope);
     popupLines = lineInfo.slice(start, end + 1).map((info, i) => ({
       ...info,
-      index:           start + i,
+      index: start + i,
       popupColorScope: clicked.colorScope,
       popupSubRoutine: clicked.subRoutineName || endsrSrName,
     }));
@@ -219,17 +236,17 @@ export default function App() {
   // ---- keyboard / scroll effects ----
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "Escape")   setSelectedLine(null);
-      if (e.key === "Control")  setCtrlHeld(true);
+      if (e.key === "Escape") setSelectedLine(null);
+      if (e.key === "Alt") setAltHeld(true);
     };
     const onKeyUp = (e) => {
-      if (e.key === "Control") setCtrlHeld(false);
+      if (e.key === "Alt") setAltHeld(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup",   onKeyUp);
+    window.addEventListener("keyup", onKeyUp);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup",   onKeyUp);
+      window.removeEventListener("keyup", onKeyUp);
     };
   }, []);
 
@@ -242,11 +259,15 @@ export default function App() {
   const toggleLine = (index) =>
     setSelectedLine((prev) => (prev?.index === index ? null : { index }));
 
+  const toggleHighlight = (index) =>
+    setHighlightedLine((prev) => (prev === index ? null : index));
+
   const clearAll = () => {
     setFileText("");
     setFileName("");
     setError("");
     setSelectedLine(null);
+    setHighlightedLine(null);
   };
 
   const handleFileUpload = (e) => {
@@ -263,8 +284,8 @@ export default function App() {
     setFileName(file.name);
 
     const reader = new FileReader();
-    reader.onload  = (ev) => setFileText(ev.target.result);
-    reader.onerror = ()   => setError("Error reading file. Please try again.");
+    reader.onload = (ev) => setFileText(ev.target.result);
+    reader.onerror = () => setError("Error reading file. Please try again.");
     reader.readAsText(file);
   };
 
@@ -307,17 +328,25 @@ export default function App() {
 
             {lineInfo.map(({ text, colorScope, backgroundColor, marker, subRoutineColor }, index) => {
               const isSelected = selectedLine?.index === index;
+              const isHighlighted = highlightedLine === index;
               return (
                 <div
                   key={index}
                   tabIndex={0}
-                  onClick={(e) => { if (e.ctrlKey) toggleLine(index); }}
+                  onClick={(e) => {
+                    if (e.altKey) { toggleLine(index); }
+                    if (e.button === 0 &&
+                      !e.ctrlKey &&
+                      !e.shiftKey &&
+                      !e.altKey &&
+                      !e.metaKey) { toggleHighlight(index); }
+                  }}
                   onKeyDown={(e) => { if (POPUP_KEYS.has(e.key)) toggleLine(index); }}
-                  title="Ctrl+Click (or press r) to open this line's scope block"
+                  title="Click to highlight · Alt+Click (or press r) to open scope block"
+                  className="line-row"
                   style={{
                     ...styles.lineRow,
-                    cursor:  ctrlHeld ? "pointer" : "default",
-                    outline: isSelected ? "1px solid #0070f3" : "none",
+                    cursor: altHeld ? "pointer" : "default",
                   }}
                 >
                   <SubroutineBar color={subRoutineColor} />
@@ -328,57 +357,61 @@ export default function App() {
                     marker={marker}
                     backgroundColor={backgroundColor}
                   />
+                  <HighlightSelected visible={isHighlighted} />
                 </div>
               );
             })}
 
           </div>
-        )}
+        )
+        }
 
-      </main>
+      </main >
 
       {/* Scope-block popup */}
-      {selectedLine && (
-        <div style={styles.overlay} onClick={() => setSelectedLine(null)}>
-          <div style={styles.popup} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      {
+        selectedLine && (
+          <div style={styles.overlay} onClick={() => setSelectedLine(null)}>
+            <div style={styles.popup} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
 
-            <div style={styles.popupHeader}>
-              <span>
-                DBG{String(popupBase).padStart(3, "0")} or higher
-                {" · "}{popupLines.length} line{popupLines.length !== 1 ? "s" : ""}
-                {" | "}{popupLines[0]?.popupSubRoutine || "Main"}
-              </span>
-              <button onClick={() => setSelectedLine(null)} style={styles.popupClose} aria-label="Close">
-                ✕
-              </button>
+              <div style={styles.popupHeader}>
+                <span>
+                  DBG{String(popupBase).padStart(3, "0")} or higher
+                  {" · "}{popupLines.length} line{popupLines.length !== 1 ? "s" : ""}
+                  {" | "}{popupLines[0]?.popupSubRoutine || "Main"}
+                </span>
+                <button onClick={() => setSelectedLine(null)} style={styles.popupClose} aria-label="Close">
+                  ✕
+                </button>
+              </div>
+
+              <div style={styles.popupContent}>
+                {popupLines.map((line) => {
+                  const markerColor = line.popupColorScope === line.colorScope
+                    ? MARKER_COLOR
+                    : "transparent";
+                  return (
+                    <div key={line.index} style={styles.popupRow} className="popupRow">
+                      <SubroutineBar color={line.subRoutineColor} />
+                      <MarkerDot visible={line.marker} color={markerColor} />
+                      <LineContent
+                        colorScope={line.colorScope}
+                        text={line.text}
+                        marker={line.marker}
+                        pre={styles.popupPre}
+                        backgroundColor={line.backgroundColor}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
             </div>
-
-            <div style={styles.popupContent}>
-              {popupLines.map((line) => {
-                const markerColor = line.popupColorScope === line.colorScope
-                  ? MARKER_COLOR
-                  : "transparent";
-                return (
-                  <div key={line.index} style={styles.popupRow}>
-                    <SubroutineBar color={line.subRoutineColor} />
-                    <MarkerDot visible={line.marker} color={markerColor} />
-                    <LineContent
-                      colorScope={line.colorScope}
-                      text={line.text}
-                      marker={line.marker}
-                      pre={styles.popupPre}
-                      backgroundColor={line.backgroundColor}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-
           </div>
-        </div>
-      )}
+        )
+      }
 
-    </div>
+    </div >
   );
 }
 

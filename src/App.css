@@ -1,0 +1,12 @@
+[tabindex="0"]:focus {
+    outline: none;
+}
+
+.line-row:hover {
+    background-color: #dbdbdb56;
+    cursor: pointer;
+}
+
+.popupRow:hover {
+    background-color: #dbdbdb56;
+}

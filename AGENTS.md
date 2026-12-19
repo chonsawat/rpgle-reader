@@ -43,7 +43,7 @@ No test framework is configured.
 ### File upload
 - Accepted extensions: `.txt`, `.md`, `.json`, `.csv`, `.log`, `.rpgle`, `.sqlrpgle` (case-insensitive).
 - Any other extension is rejected with an error message; no file content is loaded.
-- Uploading a new file resets all state: `fileText`, `fileName`, `error`, and `selectedLine`.
+- Uploading a new file resets all state: `fileText`, `fileName`, `error`, `selectedLine`, and `highlightedLine`.
 
 ### Line parsing (`lineInfo` memo)
 Each line is processed in document order with a running `scope` counter (starts at 0). Every line produces:
@@ -89,10 +89,29 @@ backgroundColor = colorScope !== 0
 - Each line's rendered `lineSubRoutineColor` = `subRoutineColor || subRoutineEndColor`; `subRoutineEndColor` is then reset to `""` so only the ENDSR line receives it.
 - Lines inside a subroutine render a solid-colour left bar; lines outside render a transparent circle placeholder.
 
+### Line highlight
+- **Plain click** (no modifier) on any line calls `toggleHighlight(index)`.
+- `toggleHighlight` sets `highlightedLine = index`, or clears it to `null` if the same line is clicked again. Only **one line** can be highlighted at a time.
+- A highlighted line shows a solid `MARKER_COLOR` right-side bar from `<HighlightSelected visible={true} />`.
+- Highlight is independent of the popup — it does **not** open the scope-block popup.
+
+### Line selection (popup trigger)
+- **Alt+Click** on any line, or pressing `r` / `R` / `พ` / `ฑ` while a line is focused, calls `toggleLine(index)`.
+- `toggleLine` sets `selectedLine = { index }`, or clears it to `null` if the same line is clicked again.
+- A selected line gets a `1px solid #0070f3` outline on the row `<div>`. *(The right-side bar is driven by `highlightedLine`, not `selectedLine`.)*
+- Selecting a line opens the scope-block popup (driven by `selectedLine`).
+- **Escape**, clicking the overlay, or clicking the ✕ button clears `selectedLine` and closes the popup.
+- Background scroll is locked (`document.body.style.overflow = "hidden"`) while `selectedLine` is set.
+- Click on marker dot to open popup
+
+### Alt key cursor
+- `altHeld` state tracks whether the **Alt** key is currently held (via `keydown`/`keyup` on `window`).
+- While Alt is held, the cursor changes to `pointer` as a visual hint for Alt+Click.
+
 ### Scope-block popup
-- Triggered by **Ctrl+Click** on any line, or by pressing `r` / `R` / `พ` / `ฑ` while a line is focused.
+- Triggered by **Alt+Click** on any line, or by pressing `r` / `R` / `พ` / `ฑ` while a line is focused.
 - Clicking the same line again, pressing **Escape**, or clicking the overlay closes the popup.
-- Background scroll is locked (`document.body.style.overflow = "hidden"`) while the popup is open.
+- Background scroll is locked while the popup is open (see line selection above).
 - **Block selection — three cases** based on the clicked line's `colorScope` and subroutine context:
   - **Case A (`colorScope > 0`):** `base = max(0, clickedLine.colorScope)`. Walk outward while `lineInfo[i].colorScope >= base`; include all such contiguous lines.
   - **Case B (`colorScope === 0`, inside a named subroutine or on the ENDSR line):** bound to the BEGSR…ENDSR block of that subroutine. ENDSR detection: `subRoutineName === "" && subRoutineColor !== ""` and the preceding line has a non-empty `subRoutineName`.
@@ -107,4 +126,4 @@ Every line prefixes its content with `DBG` + the three-digit zero-padded `colorS
 A thin vertical bar (`MARKER_COLOR = "#db2373"`) is rendered to the left of every line whose `marker === true`. Non-marker lines show a transparent bar of the same dimensions to preserve alignment.
 
 ### Clear button
-Uses `onClick` (single click) to clear all state: `fileText`, `fileName`, `error`, and `selectedLine`.
+Uses `onClick` (single click) to clear all state: `fileText`, `fileName`, `error`, `selectedLine`, and `highlightedLine`.
