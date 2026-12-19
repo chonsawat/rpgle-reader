@@ -25,10 +25,23 @@ function opIs(operator, ...keywords) {
   return keywords.some((kw) => safeSubstrRune(operator, 0, kw.length) === kw);
 }
 
+/**
+ * จำแนกประเภทของ operator และส่งคืน descriptor ที่บอกว่า scope เปลี่ยนอย่างไร
+ * scopeDelta: +1 = เปิด scope, -1 = ปิด scope, 0 = ไม่เปลี่ยน
+ */
+function classifyOperator(operator) {
+  if (opIs(operator, "IF", "DO", "FOR", "MONITOR", "SELECT"))
+    return { marker: true, isOpenMarker: true,  isCloseMarker: false, scopeDelta: +1 };
+  if (opIs(operator, "END") && !opIs(operator, "ENDSR", "ENDCS"))
+    return { marker: true, isOpenMarker: false, isCloseMarker: true,  scopeDelta: -1 };
+  if (opIs(operator, "ELSE", "WHEN", "OTHER"))
+    return { marker: true, isOpenMarker: false, isCloseMarker: false, scopeDelta:  0 };
+  return           { marker: false, isOpenMarker: false, isCloseMarker: false, scopeDelta:  0 };
+}
+
 // ---------------------------------------------------------------------------
 // Per-line parsing
 // ---------------------------------------------------------------------------
-
 function parseLines(fileText) {
   const lines = fileText ? fileText.split("\n") : [];
   let scope = 0;
@@ -38,30 +51,24 @@ function parseLines(fileText) {
 
   return lines.map((rawLine) => {
     const text = rawLine.toUpperCase();
-    let colorScope = scope;
     let marker = false;
     let isOpenMarker = false;
     let isCloseMarker = false;
+    let colorScope = scope;
 
     const isLongEnough = text.length > 25 && text.length > 6;
     const isComment = safeSubstrRune(text, 6, 1) === "*";
 
     if (isLongEnough && !isComment) {
       const operator = safeSubstrRune(text, 25, 10).trim();
+      const kind = classifyOperator(operator);
 
-      if (opIs(operator, "IF", "DO", "FOR", "MONITOR", "SELECT")) {
-        marker = true;
-        isOpenMarker = true;
-        scope += 1;
-        colorScope = scope;
-      } else if (opIs(operator, "ELSE", "WHEN", "OTHER")) {
-        marker = true;
-      } else if (opIs(operator, "END") && !opIs(operator, "ENDSR", "ENDCS")) {
-        marker = true;
-        isCloseMarker = true;
-        colorScope = scope; // capture pre-decrement value (the closing END belongs to this scope)
-        scope -= 1;
-      }
+      marker        = kind.marker;
+      isOpenMarker  = kind.isOpenMarker;
+      isCloseMarker = kind.isCloseMarker;
+
+      if (kind.scopeDelta === +1) { scope += 1; colorScope = scope; }   // open: colorScope snaps to new (deeper) scope
+      if (kind.scopeDelta === -1) { colorScope = scope; scope -= 1; }   // close: colorScope stays at pre-decrement scope
 
       if (opIs(operator, "BEGSR")) {
         subRoutineName = safeSubstrRune(text, 11, 10).trim();
