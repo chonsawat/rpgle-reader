@@ -188,3 +188,6 @@ A fixed button group at bottom-left of the viewport. **Help** is always visible.
 | Click ✕ | Close popup |
 | Click line | Highlight line |
 | Click same line | Remove highlight |
+
+## Every BOB plans 
+Every BOB plans should keep into `Plans` folder insteads of root project.
