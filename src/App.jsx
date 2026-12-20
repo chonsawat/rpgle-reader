@@ -651,13 +651,14 @@ export default function App() {
       {/* Call Hierarchy panel */}
       {showCallHierarchy && fileText && (
         <div style={{ ...styles.outlinePanel, top: "2.5rem", left: "1.5rem", right: "auto" }}>
-          <div style={styles.outlinePanelHeader}>Call Hierarchy</div>
+          <div style={styles.outlinePanelHeader}>Call Hierarchy (Subroutine)</div>
+          <div style={{...styles.outlinePanelHeader, backgroundColor: "#111", color: "#cccccc"}}>{fileName}</div>
           {subroutineIndex.length === 0 ? (
             <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
               No subroutines found
             </div>
           ) : (
-            subroutineIndex.map((info) => (
+            subroutineIndex.map((info) => ( 
               <div key={info.lineIndex} style={{ borderBottom: "1px solid #f0f0f0" }}>
                 <button
                   style={styles.outlineItem}
@@ -883,7 +884,7 @@ const styles = {
     top: "1rem",
     right: "1rem",
     width: "220px",
-    maxHeight: "33vh",
+    maxHeight: "43vh",
     overflow: "auto",
     backgroundColor: "#fff",
     border: "1px solid #e1e4e8",
