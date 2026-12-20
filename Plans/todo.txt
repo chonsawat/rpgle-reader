@@ -1,0 +1,1 @@
+- Main flow hash bug it still hightlight subroutine which called but current;y selected line not inside that subroutine
