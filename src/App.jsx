@@ -600,49 +600,90 @@ export default function App() {
       </div>
 
       {/* Outline / Program Flow Tree panel */}
-      {showOutline && fileText && (
-        <div style={{ ...styles.outlinePanel, top: "2.5rem", right: "1.5rem" }}>
-          <div style={styles.outlinePanelHeader}>Main Flow</div>
-          {mainFlow.length === 0 ? (
-            <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
-              No EXSR calls in Main scope
-            </div>
-          ) : (
-            mainFlow.map(({ lineIndex, calleeName, children }, idx) => (
-              <div key={idx} style={{ borderBottom: "1px solid #f0f0f0" }}>
-                <button
-                  style={styles.outlineItem}
-                  onClick={() => {
-                    const el = document.querySelector(`[data-line-index="${lineIndex}"]`);
-                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                    toggleHighlight(lineIndex);
-                  }}
-                >
-                  {calleeName}
-                </button>
-                {children.map((callee) => {
-                  const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
-                  return (
+      {showOutline && fileText && (() => {
+        // คำนวณ flow path จาก highlighted line
+        let activeSr = null;      // ชื่อ SR ที่ highlighted line อยู่ใน (null = ยังไม่มีการ highlight)
+        let activeMainIdx = null; // index ใน mainFlow ที่เป็น entry ของ Main scope ที่ใกล้ที่สุด
+
+        if (highlightedLine !== null && lineInfo[highlightedLine]) {
+          const info = lineInfo[highlightedLine];
+          if (info.subRoutineName !== "") {
+            // อยู่ใน subroutine — ใช้ชื่อ SR นั้น
+            activeSr = info.subRoutineName;
+          } else {
+            // อยู่ใน Main scope — หา mainFlow entry ที่ lineIndex ≤ highlightedLine ที่ใกล้ที่สุด
+            let best = -1;
+            mainFlow.forEach((entry, i) => {
+              if (entry.lineIndex <= highlightedLine && entry.lineIndex > (best === -1 ? -1 : mainFlow[best].lineIndex)) {
+                best = i;
+              }
+            });
+            activeMainIdx = best === -1 ? null : best;
+          }
+        }
+
+        return (
+          <div style={{ ...styles.outlinePanel, top: "2.5rem", right: "1.5rem" }}>
+            <div style={styles.outlinePanelHeader}>Main Flow</div>
+            {highlightedLine === null ? (
+              <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
+                Click a line to trace flow
+              </div>
+            ) : mainFlow.length === 0 ? (
+              <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
+                No EXSR calls in Main scope
+              </div>
+            ) : (
+              mainFlow.map(({ lineIndex, calleeName, children }, idx) => {
+                // ตรวจว่า entry นี้อยู่ใน path ที่ active หรือไม่
+                const topActive = activeSr !== null
+                  ? calleeName === activeSr || children.includes(activeSr)
+                  : activeMainIdx === idx;
+                const topStyle = topActive
+                  ? { ...styles.outlineItem, fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
+                  : styles.outlineItem;
+
+                return (
+                  <div key={idx} style={{ borderBottom: "1px solid #f0f0f0" }}>
                     <button
-                      key={callee}
-                      style={{ ...styles.outlineItem, paddingLeft: "1.5rem", color: "#57606a", fontSize: "0.8rem" }}
+                      style={topStyle}
                       onClick={() => {
-                        if (calleeInfo) {
-                          const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
-                          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                          toggleHighlight(calleeInfo.lineIndex);
-                        }
+                        const el = document.querySelector(`[data-line-index="${lineIndex}"]`);
+                        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                        toggleHighlight(lineIndex);
                       }}
                     >
-                      ↳ {callee}
+                      {calleeName}
                     </button>
-                  );
-                })}
-              </div>
-            ))
-          )}
-        </div>
-      )}
+                    {children.map((callee) => {
+                      const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
+                      const childActive = activeSr === callee;
+                      const childStyle = childActive
+                        ? { ...styles.outlineItem, paddingLeft: "1.5rem", fontSize: "0.8rem", fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
+                        : { ...styles.outlineItem, paddingLeft: "1.5rem", color: "#57606a", fontSize: "0.8rem" };
+                      return (
+                        <button
+                          key={callee}
+                          style={childStyle}
+                          onClick={() => {
+                            if (calleeInfo) {
+                              const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
+                              if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                              toggleHighlight(calleeInfo.lineIndex);
+                            }
+                          }}
+                        >
+                          ↳ {callee}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        );
+      })()}
 
       {/* Smart Search & Filter panel */}
       {showDmlFilter && fileText && (
