@@ -601,17 +601,58 @@ export default function App() {
 
       {/* Outline / Program Flow Tree panel */}
       {showOutline && fileText && (() => {
-        // คำนวณ flow path จาก highlighted line
-        let activeSr = null;      // ชื่อ SR ที่ highlighted line อยู่ใน (null = ยังไม่มีการ highlight)
-        let activeMainIdx = null; // index ใน mainFlow ที่เป็น entry ของ Main scope ที่ใกล้ที่สุด
+        // ตรวจว่า srName อยู่ใน subtree ของ rootSr ใน callMap หรือไม่ (cycle-safe)
+        const srIsDescendant = (target, rootSr, visited = new Set()) => {
+          if (visited.has(rootSr)) return false;
+          visited.add(rootSr);
+          const callees = callMap[rootSr] ?? [];
+          if (callees.includes(target)) return true;
+          return callees.some((c) => srIsDescendant(target, c, visited));
+        };
+
+        // render ต้นไม้ EXSR แบบ recursive ให้ depth ใดก็ได้
+        const renderCallTree = (srName, depth, activePath, visited = new Set()) => {
+          if (visited.has(srName)) return null;
+          visited.add(srName);
+          const callees = callMap[srName] ?? [];
+          if (callees.length === 0) return null;
+          return callees.map((callee) => {
+            const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
+            const isOnPath = activePath.includes(callee);
+            const indent = depth * 1.5;
+            const childStyle = isOnPath
+              ? { ...styles.outlineItem, paddingLeft: `${indent}rem`, fontSize: "0.8rem", fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
+              : { ...styles.outlineItem, paddingLeft: `${indent}rem`, color: "#57606a", fontSize: "0.8rem" };
+            return (
+              <div key={`${srName}-${callee}-${depth}`}>
+                <button
+                  style={childStyle}
+                  onClick={() => {
+                    if (calleeInfo) {
+                      const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
+                      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                      toggleHighlight(calleeInfo.lineIndex);
+                    }
+                  }}
+                >
+                  {"↳ " + callee}
+                </button>
+                {renderCallTree(callee, depth + 1, activePath, new Set(visited))}
+              </div>
+            );
+          });
+        };
+
+        // คำนวณ active path: ชุด SR names ที่เป็น ancestor ของ activeSr รวมถึง activeSr เอง
+        let activeSr = null;
+        let activeMainIdx = null;
 
         if (highlightedLine !== null && lineInfo[highlightedLine]) {
           const info = lineInfo[highlightedLine];
           if (info.subRoutineName !== "") {
-            // อยู่ใน subroutine — ใช้ชื่อ SR นั้น
             activeSr = info.subRoutineName;
           } else {
-            // อยู่ใน Main scope — หา mainFlow entry ที่ lineIndex ≤ highlightedLine ที่ใกล้ที่สุด
+            // Main scope — หา mainFlow entry ที่ lineIndex ≤ highlightedLine ที่ใกล้ที่สุด
             let best = -1;
             mainFlow.forEach((entry, i) => {
               if (entry.lineIndex <= highlightedLine && entry.lineIndex > (best === -1 ? -1 : mainFlow[best].lineIndex)) {
@@ -621,6 +662,23 @@ export default function App() {
             activeMainIdx = best === -1 ? null : best;
           }
         }
+
+        // สร้าง activePath: path ทั้งหมดจาก top-level SR ลงถึง activeSr
+        const buildActivePath = (rootSr) => {
+          if (activeSr === null) return [];
+          if (rootSr === activeSr) return [rootSr];
+          const dfs = (sr, path, visited = new Set()) => {
+            if (visited.has(sr)) return null;
+            visited.add(sr);
+            if (sr === activeSr) return path;
+            for (const c of (callMap[sr] ?? [])) {
+              const found = dfs(c, [...path, c], visited);
+              if (found) return found;
+            }
+            return null;
+          };
+          return dfs(rootSr, [rootSr]) ?? [];
+        };
 
         return (
           <div style={{ ...styles.outlinePanel, top: "2.5rem", right: "1.5rem" }}>
@@ -634,12 +692,12 @@ export default function App() {
                 No EXSR calls in Main scope
               </div>
             ) : (
-              mainFlow.map(({ lineIndex, calleeName, children }, idx) => {
-                // ตรวจว่า entry นี้อยู่ใน path ที่ active หรือไม่
-                const topActive = activeSr !== null
-                  ? calleeName === activeSr || children.includes(activeSr)
+              mainFlow.map(({ lineIndex, calleeName }, idx) => {
+                const topOnPath = activeSr !== null
+                  ? calleeName === activeSr || srIsDescendant(activeSr, calleeName)
                   : activeMainIdx === idx;
-                const topStyle = topActive
+                const activePath = topOnPath ? buildActivePath(calleeName) : [];
+                const topStyle = topOnPath
                   ? { ...styles.outlineItem, fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
                   : styles.outlineItem;
 
@@ -655,28 +713,7 @@ export default function App() {
                     >
                       {calleeName}
                     </button>
-                    {children.map((callee) => {
-                      const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
-                      const childActive = activeSr === callee;
-                      const childStyle = childActive
-                        ? { ...styles.outlineItem, paddingLeft: "1.5rem", fontSize: "0.8rem", fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
-                        : { ...styles.outlineItem, paddingLeft: "1.5rem", color: "#57606a", fontSize: "0.8rem" };
-                      return (
-                        <button
-                          key={callee}
-                          style={childStyle}
-                          onClick={() => {
-                            if (calleeInfo) {
-                              const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
-                              if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                              toggleHighlight(calleeInfo.lineIndex);
-                            }
-                          }}
-                        >
-                          ↳ {callee}
-                        </button>
-                      );
-                    })}
+                    {renderCallTree(calleeName, 1, activePath)}
                   </div>
                 );
               })
