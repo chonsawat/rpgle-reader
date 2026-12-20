@@ -286,6 +286,18 @@ export default function App() {
     return map;
   }, [lineInfo, subroutineIndex]);
 
+  // ---- main flow สำหรับ Outline panel (EXSR calls จาก Main scope) ----
+  const mainFlow = useMemo(
+    () => lineInfo
+      .map((info, i) => ({ ...info, lineIndex: i }))
+      .filter((info) => info.subRoutineName === "" && /^EXSR/.test(info.operator))
+      .map((info) => {
+        const calleeName = safeSubstrRune(info.text, 35, 10).trim();
+        return { lineIndex: info.lineIndex, calleeName, children: callMap[calleeName] ?? [] };
+      }),
+    [lineInfo, callMap]
+  );
+
   // ---- popup block ----
   let popupLines = [];
   let popupBase = 0;
@@ -587,27 +599,46 @@ export default function App() {
         )}
       </div>
 
-      {/* Outline / Symbol Tree panel */}
+      {/* Outline / Program Flow Tree panel */}
       {showOutline && fileText && (
         <div style={{ ...styles.outlinePanel, top: "2.5rem", right: "1.5rem" }}>
-          <div style={styles.outlinePanelHeader}>{fileName}</div>
-          {subroutineIndex.length === 0 ? (
+          <div style={styles.outlinePanelHeader}>Main Flow</div>
+          {mainFlow.length === 0 ? (
             <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
-              No subroutines found
+              No EXSR calls in Main scope
             </div>
           ) : (
-            subroutineIndex.map((info) => (
-              <button
-                key={info.lineIndex}
-                style={styles.outlineItem}
-                onClick={() => {
-                  const el = document.querySelector(`[data-line-index="${info.lineIndex}"]`);
-                  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                  toggleHighlight(info.lineIndex);
-                }}
-              >
-                {info.subRoutineName}
-              </button>
+            mainFlow.map(({ lineIndex, calleeName, children }, idx) => (
+              <div key={idx} style={{ borderBottom: "1px solid #f0f0f0" }}>
+                <button
+                  style={styles.outlineItem}
+                  onClick={() => {
+                    const el = document.querySelector(`[data-line-index="${lineIndex}"]`);
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                    toggleHighlight(lineIndex);
+                  }}
+                >
+                  {calleeName}
+                </button>
+                {children.map((callee) => {
+                  const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
+                  return (
+                    <button
+                      key={callee}
+                      style={{ ...styles.outlineItem, paddingLeft: "1.5rem", color: "#57606a", fontSize: "0.8rem" }}
+                      onClick={() => {
+                        if (calleeInfo) {
+                          const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
+                          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                          toggleHighlight(calleeInfo.lineIndex);
+                        }
+                      }}
+                    >
+                      ↳ {callee}
+                    </button>
+                  );
+                })}
+              </div>
             ))
           )}
         </div>
