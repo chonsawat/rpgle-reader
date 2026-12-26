@@ -1,5 +1,19 @@
 import { styles } from "../styles";
 
+interface FabGroupProps {
+  hasFile: boolean;
+  showHelper: boolean;
+  showRuler: boolean;
+  showDmlFilter: boolean;
+  showOutline: boolean;
+  showCallHierarchy: boolean;
+  onToggleHelper: () => void;
+  onToggleRuler: () => void;
+  onToggleDmlFilter: () => void;
+  onToggleOutline: () => void;
+  onToggleCallHierarchy: () => void;
+}
+
 export default function FabGroup({
   hasFile,
   showHelper,
@@ -12,7 +26,7 @@ export default function FabGroup({
   onToggleDmlFilter,
   onToggleOutline,
   onToggleCallHierarchy,
-}) {
+}: FabGroupProps) {
   return (
     <div style={styles.fabGroup}>
       <button

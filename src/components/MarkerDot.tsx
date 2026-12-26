@@ -1,7 +1,15 @@
+import type { CSSProperties, MouseEventHandler } from "react";
 import { MARKER_COLOR, styles } from "../styles";
 
+interface MarkerDotProps {
+  visible: boolean;
+  color?: string;
+  style?: CSSProperties;
+  onClick?: MouseEventHandler<HTMLDivElement>;
+}
+
 /** จุดกลมแสดง marker (IF/ELSE/END เป็นต้น) */
-export default function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle, onClick }) {
+export default function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle, onClick }: MarkerDotProps) {
   return (
     <div
       className="markerDot"

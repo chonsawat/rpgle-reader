@@ -1,6 +1,15 @@
 import { useState, useEffect, useMemo } from "react";
+import type { ChangeEvent } from "react";
 import { safeSubstrRune } from "./utils/rpgle";
 import { styles } from "./styles";
+import type {
+  CallMap,
+  IndexedLineInfo,
+  LineInfo,
+  MainFlowEntry,
+  PopupLine,
+  SelectedLine,
+} from "./types/rpgle";
 import FileUpload from "./components/FileUpload";
 import FileViewer from "./components/FileViewer";
 import ScopePopup from "./components/ScopePopup";
@@ -11,13 +20,26 @@ import DmlPanel from "./components/DmlPanel";
 import CallHierarchyPanel from "./components/CallHierarchyPanel";
 import "./App.css";
 
-function randomHslColor() {
+interface OperatorKind {
+  marker: boolean;
+  isOpenMarker: boolean;
+  isCloseMarker: boolean;
+  scopeDelta: -1 | 0 | 1;
+}
+
+interface PopupRange {
+  start: number;
+  end: number;
+  endsrSrName: string;
+}
+
+function randomHslColor(): string {
   const h = Math.floor(Math.random() * 360);
   return `hsl(${h}, 70%, 45%)`;
 }
 
 /** ส่งคืนสีพื้นหลัง RGBA ตาม colorScope (scope 0 → ไม่มีสี) */
-function scopeBackground(colorScope) {
+function scopeBackground(colorScope: number): string {
   if (colorScope === 0) return "";
   const grey = 255 - ((colorScope % 17) + 1) * 15;
   const blue = 250 - Math.floor(colorScope / 17) * 50;
@@ -25,7 +47,7 @@ function scopeBackground(colorScope) {
 }
 
 /** ตรวจสอบ prefix ของ operator โดยไม่สนใจตัวอักษรตามหลัง */
-function opIs(operator, ...keywords) {
+function opIs(operator: string, ...keywords: string[]): boolean {
   return keywords.some((kw) => safeSubstrRune(operator, 0, kw.length) === kw);
 }
 
@@ -33,7 +55,7 @@ function opIs(operator, ...keywords) {
  * จำแนกประเภทของ operator และส่งคืน descriptor ที่บอกว่า scope เปลี่ยนอย่างไร
  * scopeDelta: +1 = เปิด scope, -1 = ปิด scope, 0 = ไม่เปลี่ยน
  */
-function classifyOperator(operator) {
+function classifyOperator(operator: string): OperatorKind {
   if (opIs(operator, "IF", "DO", "FOR", "MONITOR", "SELECT"))
     return { marker: true, isOpenMarker: true, isCloseMarker: false, scopeDelta: +1 };
   if (opIs(operator, "END") && !opIs(operator, "ENDSR", "ENDCS"))
@@ -46,14 +68,14 @@ function classifyOperator(operator) {
 // ---------------------------------------------------------------------------
 // Per-line parsing
 // ---------------------------------------------------------------------------
-function parseLines(fileText) {
+function parseLines(fileText: string): LineInfo[] {
   const lines = fileText ? fileText.split("\n") : [];
   let scope = 0;
   let subRoutineName = "";
   let subRoutineColor = "";
   let subRoutineEndColor = ""; // held for one line so the ENDSR row gets its colour
 
-  return lines.map((rawLine) => {
+  return lines.map((rawLine): LineInfo => {
     const text = rawLine.toUpperCase();
     let marker = false;
     let isOpenMarker = false;
@@ -116,7 +138,7 @@ function parseLines(fileText) {
  * Case B (scope 0, inside SR)  — จำกัดในช่วง BEGSR…ENDSR
  * Case C (scope 0, Main)       — เดินออกตราบที่ไม่เข้า subroutine อื่น
  */
-function getPopupRange(lineInfo, clickedIndex) {
+function getPopupRange(lineInfo: LineInfo[], clickedIndex: number): PopupRange {
   const clicked = lineInfo[clickedIndex];
   const base = Math.max(0, clicked.colorScope);
   let start = clickedIndex;
@@ -164,7 +186,7 @@ function getPopupRange(lineInfo, clickedIndex) {
     ) end++;
   } else {
     // Case C — Main scope; include higher-DBG lines nested inside Main
-    const notInSubroutine = (i) =>
+    const notInSubroutine = (i: number): boolean =>
       lineInfo[i].subRoutineName === "" && lineInfo[i].subRoutineColor === "";
     while (start > 0 && notInSubroutine(start - 1)) start--;
     while (end < lineInfo.length - 1 && notInSubroutine(end + 1)) end++;
@@ -178,23 +200,23 @@ function getPopupRange(lineInfo, clickedIndex) {
 // ---------------------------------------------------------------------------
 
 export default function App() {
-  const [fileText, setFileText] = useState("");
-  const [fileName, setFileName] = useState("");
-  const [error, setError] = useState("");
-  const [selectedLine, setSelectedLine] = useState(null); // { index } | null
-  const [highlightedLine, setHighlightedLine] = useState(null);
-  const [altHeld, setAltHeld] = useState(false);
-  const [showOutline, setShowOutline] = useState(true);
-  const [showDmlFilter, setShowDmlFilter] = useState(true);
-  const [showRuler, setShowRuler] = useState(false);
-  const [showCallHierarchy, setShowCallHierarchy] = useState(true);
-  const [showHelper, setShowHelper] = useState(false);
+  const [fileText, setFileText] = useState<string>("");
+  const [fileName, setFileName] = useState<string>("");
+  const [error, setError] = useState<string>("");
+  const [selectedLine, setSelectedLine] = useState<SelectedLine | null>(null); // { index } | null
+  const [highlightedLine, setHighlightedLine] = useState<number | null>(null);
+  const [altHeld, setAltHeld] = useState<boolean>(false);
+  const [showOutline, setShowOutline] = useState<boolean>(true);
+  const [showDmlFilter, setShowDmlFilter] = useState<boolean>(true);
+  const [showRuler, setShowRuler] = useState<boolean>(false);
+  const [showCallHierarchy, setShowCallHierarchy] = useState<boolean>(true);
+  const [showHelper, setShowHelper] = useState<boolean>(false);
 
   // ---- parsed line data ----
-  const lineInfo = useMemo(() => parseLines(fileText), [fileText]);
+  const lineInfo = useMemo<LineInfo[]>(() => parseLines(fileText), [fileText]);
 
   // ---- subroutine index สำหรับ Outline panel ----
-  const subroutineIndex = useMemo(
+  const subroutineIndex = useMemo<IndexedLineInfo[]>(
     () => lineInfo
       .map((info, i) => ({ ...info, lineIndex: i }))
       .filter((info) => info.operator === "BEGSR"),
@@ -202,7 +224,7 @@ export default function App() {
   );
 
   // ---- DML lines สำหรับ Smart Search panel ----
-  const dmlLines = useMemo(
+  const dmlLines = useMemo<IndexedLineInfo[]>(
     () => lineInfo
       .map((info, i) => ({ ...info, lineIndex: i }))
       .filter((info) => /^(WRITE|UPDATE|DELETE)/.test(info.operator)),
@@ -210,8 +232,8 @@ export default function App() {
   );
 
   // ---- call map สำหรับ Call Hierarchy panel ----
-  const callMap = useMemo(() => {
-    const map = {};
+  const callMap = useMemo<CallMap>(() => {
+    const map: CallMap = {};
     // เริ่มต้น map ด้วยทุก SR ที่พบ
     subroutineIndex.forEach((info) => { map[info.subRoutineName] = []; });
     lineInfo.forEach((info) => {
@@ -226,7 +248,7 @@ export default function App() {
   }, [lineInfo, subroutineIndex]);
 
   // ---- main flow สำหรับ Outline panel (EXSR calls จาก Main scope) ----
-  const mainFlow = useMemo(
+  const mainFlow = useMemo<MainFlowEntry[]>(
     () => lineInfo
       .map((info, i) => ({ ...info, lineIndex: i }))
       .filter((info) => info.subRoutineName === "" && /^EXSR/.test(info.operator))
@@ -238,7 +260,7 @@ export default function App() {
   );
 
   // ---- popup block ----
-  let popupLines = [];
+  let popupLines: PopupLine[] = [];
   let popupBase = 0;
 
   if (selectedLine && lineInfo[selectedLine.index]) {
@@ -246,7 +268,7 @@ export default function App() {
     const clicked = lineInfo[selectedLine.index];
 
     popupBase = Math.max(0, clicked.colorScope);
-    popupLines = lineInfo.slice(start, end + 1).map((info, i) => ({
+    popupLines = lineInfo.slice(start, end + 1).map((info, i): PopupLine => ({
       ...info,
       index: start + i,
       popupColorScope: clicked.colorScope,
@@ -256,11 +278,11 @@ export default function App() {
 
   // ---- keyboard / scroll effects ----
   useEffect(() => {
-    const onKeyDown = (e) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelectedLine(null);
       if (e.key === "Alt") setAltHeld(true);
     };
-    const onKeyUp = (e) => {
+    const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === "Alt") setAltHeld(false);
     };
     window.addEventListener("keydown", onKeyDown);
@@ -277,10 +299,10 @@ export default function App() {
   }, [selectedLine]);
 
   // ---- handlers ----
-  const toggleLine = (index) =>
+  const toggleLine = (index: number) =>
     setSelectedLine((prev) => (prev?.index === index ? null : { index }));
 
-  const toggleHighlight = (index) =>
+  const toggleHighlight = (index: number) =>
     setHighlightedLine((prev) => (prev === index ? null : index));
 
   const clearAll = () => {
@@ -296,8 +318,8 @@ export default function App() {
     setShowHelper(false);
   };
 
-  const handleFileUpload = (e) => {
-    const file = e.target.files[0];
+  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     clearAll();
     if (!file) return;
 
@@ -310,7 +332,11 @@ export default function App() {
     setFileName(file.name);
 
     const reader = new FileReader();
-    reader.onload = (ev) => setFileText(ev.target.result);
+    reader.onload = (ev: ProgressEvent<FileReader>) => {
+      if (typeof ev.target?.result === "string") {
+        setFileText(ev.target.result);
+      }
+    };
     reader.onerror = () => setError("Error reading file. Please try again.");
     reader.readAsText(file);
   };

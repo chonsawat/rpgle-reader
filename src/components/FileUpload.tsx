@@ -1,6 +1,12 @@
+import type { ChangeEventHandler } from "react";
 import { styles } from "../styles";
 
-export default function FileUpload({ fileName, onFileUpload }) {
+interface FileUploadProps {
+  fileName: string;
+  onFileUpload: ChangeEventHandler<HTMLInputElement>;
+}
+
+export default function FileUpload({ fileName, onFileUpload }: FileUploadProps) {
   return (
     <div style={styles.uploadArea}>
       <label htmlFor="file-picker" style={styles.uploadButton}>

@@ -1,7 +1,11 @@
 import { styles } from "../styles";
 
+interface SubroutineBarProps {
+  color: string;
+}
+
 /** แถบสีซ้ายสำหรับแสดง subroutine */
-export default function SubroutineBar({ color }) {
+export default function SubroutineBar({ color }: SubroutineBarProps) {
   return (
     <div
       className="subroutineMarker"

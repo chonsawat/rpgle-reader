@@ -1,4 +1,15 @@
+import type { ReactNode } from "react";
+import type { CallMap, IndexedLineInfo, LineInfo, MainFlowEntry } from "../types/rpgle";
 import { MARKER_COLOR, styles } from "../styles";
+
+interface OutlinePanelProps {
+  lineInfo: LineInfo[];
+  highlightedLine: number | null;
+  mainFlow: MainFlowEntry[];
+  callMap: CallMap;
+  subroutineIndex: IndexedLineInfo[];
+  onToggleHighlight: (index: number) => void;
+}
 
 export default function OutlinePanel({
   lineInfo,
@@ -7,9 +18,9 @@ export default function OutlinePanel({
   callMap,
   subroutineIndex,
   onToggleHighlight,
-}) {
+}: OutlinePanelProps) {
   // ตรวจว่า srName อยู่ใน subtree ของ rootSr ใน callMap หรือไม่ (cycle-safe)
-  const srIsDescendant = (target, rootSr, visited = new Set()) => {
+  const srIsDescendant = (target: string, rootSr: string, visited: Set<string> = new Set()): boolean => {
     if (visited.has(rootSr)) return false;
     visited.add(rootSr);
     const callees = callMap[rootSr] ?? [];
@@ -18,7 +29,12 @@ export default function OutlinePanel({
   };
 
   // render ต้นไม้ EXSR แบบ recursive ให้ depth ใดก็ได้
-  const renderCallTree = (srName, depth, activePath, visited = new Set()) => {
+  const renderCallTree = (
+    srName: string,
+    depth: number,
+    activePath: string[],
+    visited: Set<string> = new Set(),
+  ): ReactNode => {
     if (visited.has(srName)) return null;
     visited.add(srName);
     const callees = callMap[srName] ?? [];
@@ -51,8 +67,8 @@ export default function OutlinePanel({
   };
 
   // คำนวณ active path: ชุด SR names ที่เป็น ancestor ของ activeSr รวมถึง activeSr เอง
-  let activeSr = null;
-  let activeMainIdx = null;
+  let activeSr: string | null = null;
+  let activeMainIdx: number | null = null;
 
   if (highlightedLine !== null && lineInfo[highlightedLine]) {
     const info = lineInfo[highlightedLine];
@@ -71,10 +87,10 @@ export default function OutlinePanel({
   }
 
   // สร้าง activePath: path ทั้งหมดจาก top-level SR ลงถึง activeSr
-  const buildActivePath = (rootSr) => {
+  const buildActivePath = (rootSr: string): string[] => {
     if (activeSr === null) return [];
     if (rootSr === activeSr) return [rootSr];
-    const dfs = (sr, path, visited = new Set()) => {
+    const dfs = (sr: string, path: string[], visited: Set<string> = new Set()): string[] | null => {
       if (visited.has(sr)) return null;
       visited.add(sr);
       if (sr === activeSr) return path;

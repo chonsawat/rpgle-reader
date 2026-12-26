@@ -1,7 +1,12 @@
 import { MARKER_COLOR, styles } from "../styles";
 
+interface HighlightSelectedProps {
+  visible: boolean;
+  color?: string;
+}
+
 /** Highlight bar shown on the right side of a selected line */
-export default function HighlightSelected({ visible, color = MARKER_COLOR }) {
+export default function HighlightSelected({ visible, color = MARKER_COLOR }: HighlightSelectedProps) {
   return (
     <div
       style={{

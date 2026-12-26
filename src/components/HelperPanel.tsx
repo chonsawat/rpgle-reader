@@ -1,6 +1,10 @@
 import { styles } from "../styles";
 
-export default function HelperPanel({ onClose }) {
+interface HelperPanelProps {
+  onClose: () => void;
+}
+
+export default function HelperPanel({ onClose }: HelperPanelProps) {
   return (
     <div style={styles.helperOverlay} onClick={onClose}>
       <div style={styles.helperPanel} onClick={(e) => e.stopPropagation()}>

@@ -1,5 +1,6 @@
 import React from "react";
 import { styles } from "../styles";
+import type { LineInfo } from "../types/rpgle";
 import SubroutineBar from "./SubroutineBar";
 import MarkerDot from "./MarkerDot";
 import LineContent from "./LineContent";
@@ -7,6 +8,16 @@ import HighlightSelected from "./HighlightSelected";
 
 // Thai keyboard equivalents of "r"/"R" that trigger the scope-block popup
 const POPUP_KEYS = new Set(["r", "R", "พ", "ฑ"]);
+
+interface FileViewerProps {
+  lineInfo: LineInfo[];
+  highlightedLine: number | null;
+  showRuler: boolean;
+  altHeld: boolean;
+  onClear: () => void;
+  onToggleLine: (index: number) => void;
+  onToggleHighlight: (index: number) => void;
+}
 
 export default function FileViewer({
   lineInfo,
@@ -16,7 +27,7 @@ export default function FileViewer({
   onClear,
   onToggleLine,
   onToggleHighlight,
-}) {
+}: FileViewerProps) {
   return (
     <div style={styles.displayContainer}>
       <div style={styles.displayHeader}>

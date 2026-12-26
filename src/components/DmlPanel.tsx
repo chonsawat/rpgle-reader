@@ -1,7 +1,13 @@
+import type { IndexedLineInfo } from "../types/rpgle";
 import { safeSubstrRune } from "../utils/rpgle";
 import { styles } from "../styles";
 
-export default function DmlPanel({ dmlLines, onToggleHighlight }) {
+interface DmlPanelProps {
+  dmlLines: IndexedLineInfo[];
+  onToggleHighlight: (index: number) => void;
+}
+
+export default function DmlPanel({ dmlLines, onToggleHighlight }: DmlPanelProps) {
   return (
     <div style={{ ...styles.outlinePanel, top: "auto", bottom: "2rem", right: "1.5rem" }}>
       <div style={styles.outlinePanelHeader}>DML Operations</div>

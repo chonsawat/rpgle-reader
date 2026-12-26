@@ -1,10 +1,18 @@
+import type { PopupLine } from "../types/rpgle";
 import { MARKER_COLOR, styles } from "../styles";
 import SubroutineBar from "./SubroutineBar";
 import MarkerDot from "./MarkerDot";
 import LineContent from "./LineContent";
 import HighlightSelected from "./HighlightSelected";
 
-export default function ScopePopup({ popupBase, popupLines, highlightedLine, onClose }) {
+interface ScopePopupProps {
+  popupBase: number;
+  popupLines: PopupLine[];
+  highlightedLine: number | null;
+  onClose: () => void;
+}
+
+export default function ScopePopup({ popupBase, popupLines, highlightedLine, onClose }: ScopePopupProps) {
   return (
     <div style={styles.overlay} onClick={onClose}>
       <div style={styles.popup} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>

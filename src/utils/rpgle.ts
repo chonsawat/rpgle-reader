@@ -1,7 +1,7 @@
 /**
  * ตัดสตริงตามตำแหน่งและจำนวนตัวอักษร (รองรับอักขระหลายไบต์เหมือน []rune ใน Go)
  */
-export function safeSubstrRune(s, start, length) {
+export function safeSubstrRune(s: string, start: number, length: number): string {
     const runes = Array.from(s);
     const totalRunes = runes.length;
 
@@ -19,4 +19,3 @@ export function safeSubstrRune(s, start, length) {
 
     return runes.slice(start, end).join('');
 }
-

@@ -1,6 +1,19 @@
+import type { CallMap, IndexedLineInfo } from "../types/rpgle";
 import { styles } from "../styles";
 
-export default function CallHierarchyPanel({ fileName, subroutineIndex, callMap, onToggleHighlight }) {
+interface CallHierarchyPanelProps {
+  fileName: string;
+  subroutineIndex: IndexedLineInfo[];
+  callMap: CallMap;
+  onToggleHighlight: (index: number) => void;
+}
+
+export default function CallHierarchyPanel({
+  fileName,
+  subroutineIndex,
+  callMap,
+  onToggleHighlight,
+}: CallHierarchyPanelProps) {
   return (
     <div style={{ ...styles.outlinePanel, top: "2.5rem", left: "1.5rem", right: "auto" }}>
       <div style={styles.outlinePanelHeader}>Call Hierarchy (Subroutine)</div>

@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 export const MARKER_COLOR = "#db2373";
 
 // ---------------------------------------------------------------------------
@@ -273,4 +275,4 @@ export const styles = {
     flexDirection: "column",
     overflow: "hidden",
   },
-};
+} satisfies Record<string, CSSProperties>;

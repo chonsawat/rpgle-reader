@@ -1,8 +1,17 @@
+import type { CSSProperties } from "react";
 import { styles } from "../styles";
 
+interface LineContentProps {
+  colorScope: number;
+  text: string;
+  marker: boolean;
+  pre?: CSSProperties;
+  backgroundColor: string;
+}
+
 /** DBGxxx badge + line text, ใช้ร่วมกันทั้ง main list และ popup */
-export default function LineContent({ colorScope, text, marker, pre, backgroundColor }) {
-  const bold = { fontWeight: marker ? "bold" : "normal" };
+export default function LineContent({ colorScope, text, marker, pre, backgroundColor }: LineContentProps) {
+  const bold: CSSProperties = { fontWeight: marker ? "bold" : "normal" };
   const preStyle = pre || styles.textArea;
   return (
     <>
