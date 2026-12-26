@@ -4,7 +4,14 @@ This file provides guidance to agents when working with code in this repository.
 
 ## Stack
 
-React 19 + Vite 8, plain JS/JSX (no TypeScript). `"type": "module"` in `package.json`.
+- React 19 (`^19.3.1`) + Vite 8 (`^8.3.4`), plain JS/JSX (no TypeScript), `"type": "module"` in `package.json`.
+- PWA support via `vite-plugin-pwa` (`^2.0.0`) configured in `vite.config.js`:
+  - `registerType: 'autoUpdate'`, `includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png']`
+  - Workbox `globPatterns: ['**/*.{js,css,html,png,svg}']`
+  - Manifest: `name: 'RPGLE Reader'`, `short_name: 'RPGLEReader'`, `display: 'standalone'`, `start_url: '/'`, `theme_color: '#20305a'`, `background_color: '#ffffff'`, icon `/icons/icon-512.png`
+  - `devOptions: { enabled: true }`
+  - `vite.config.js` also sets `process.env.BROWSER = 'brave'`.
+- ESLint 10 (`eslint.config.js`): ignores `dist/` and checks `**/*.{js,jsx}` with `js.configs.recommended`, `reactHooks.configs.flat.recommended`, `reactRefresh.configs.vite`, `globals.browser`, and `ecmaFeatures: { jsx: true }`. Note: any non-browser/Node JS script placed in the repo will also be linted with `globals.browser`.
 
 ## Commands
 
@@ -19,119 +26,119 @@ No test framework is configured.
 
 ## Architecture
 
-- `src/App.jsx` — single component, all logic and UI; inline `styles` object (no CSS modules/Tailwind); imports `src/App.css` for className-based rules (`.line-row`, `.subroutineMarker`, `.markerDot`, `.popupRow`)
-- `src/utils/rpgle.js` — ES module with `safeSubstrRune`, `unique`, `pad3`
-- `src/convert.js` — standalone CJS Node script (`require`); **not part of the Vite bundle** despite sitting in `src/`
+- `src/main.jsx` — mounts `<App />` inside `<StrictMode>` and imports `src/index.css` (currently empty).
+- `src/App.jsx` — single component containing all logic and UI, styled with an inline `const styles = { ... }` object at the bottom of the file (no CSS modules/Tailwind).
+  - Top-level helpers: `randomHslColor`, `scopeBackground`, `opIs`, `classifyOperator`, `parseLines`, `getPopupRange`
+  - Sub-components: `SubroutineBar`, `MarkerDot`, `HighlightSelected`, `LineContent`
+  - Key memos in `App`: `lineInfo`, `subroutineIndex`, `dmlLines`, `callMap`, `mainFlow`
+- `src/App.css` — className/attribute rules only: `[tabindex="0"]:focus`, `.line-row:hover`, `.popupRow:hover`, `.markerDot:hover`. (No CSS rule exists for `.subroutineMarker`.)
+- `src/utils/rpgle.js` — ES module exporting only `safeSubstrRune(s, start, length)`.
+- Note: `src/convert.js` is not currently present in `src/`.
 
 ## Non-obvious patterns
 
-- **Always use `safeSubstrRune(s, start, length)` from `src/utils/rpgle.js`** for column-based RPGLE parsing — it converts the string to `Array.from(s)` (Go `[]rune` semantics) before slicing. Never use `s.slice()` or `s.substring()` directly.
-- RPGLE operator is extracted from fixed column 25, length 10: `safeSubstrRune(text, 25, 10).trim()`. Column 7 (`safeSubstrRune(text, 6, 1) === "*"`) marks a comment line to skip.
-- Scope +1 keywords (prefix match): `IF`, `DO`, `FOR` (3 chars), `MONITOR` (7), `SELECT` (6). Scope −1: `END*` except `ENDSR` / `ENDCS`. Marker-only (no scope change): `ELSE`, `WHEN`, `OTHER`.
-- Background colour formula: `rgba(255 - ((scope%17)+1)*15, same, 250 - floor(scope/17)*50, 0.6)`.
-- Clear button uses `onClick` (single click to clear).
-- `src/convert.js` uses `require` and cannot be imported from JSX; functions are duplicated in `src/utils/rpgle.js` for browser use.
+- **Always use `safeSubstrRune(s, start, length)` from `src/utils/rpgle.js`** for column-based RPGLE parsing — it converts the string with `Array.from(s)` (Go `[]rune` semantics) before slicing. Never use `s.slice()` or `s.substring()` directly.
+- Fixed-column offsets passed to `safeSubstrRune` (0-based start, length):
+  - Comment flag: `safeSubstrRune(text, 6, 1) === "*"` (column 7, 1-based)
+  - Subroutine name on `BEGSR`: `safeSubstrRune(text, 11, 10).trim()` (columns 12–21, 1-based)
+  - RPGLE operator: `safeSubstrRune(text, 25, 10).trim()` (columns 26–35, 1-based)
+  - Factor2 (DML target / `EXSR` callee): `safeSubstrRune(text, 35, 10).trim()` (columns 36–45, 1-based)
+- `POPUP_KEYS` includes Thai keyboard equivalents of `r` / `R`: `new Set(["r", "R", "พ", "ฑ"])`.
+- Clear button uses `onClick` (single click) to call `clearAll()`.
 
 ## Code style
 
-- Mix of `var` and `const` (match the surrounding block).
-- All component styles are defined in a single `const styles = { ... }` object at the bottom of `App.jsx`.
+- Uses `const` and `let` (no `var` in `src/`).
+- All component styles live in a single `const styles = { ... }` object at the bottom of `src/App.jsx`.
 - JSDoc comments in Thai (project convention — do not translate them).
 
-## Business Rule
+## Business Rules
 
-### File upload
-- Accepted extensions: `.txt`, `.md`, `.json`, `.csv`, `.log`, `.rpgle`, `.sqlrpgle` (case-insensitive).
-- Any other extension is rejected with an error message; no file content is loaded.
-- Uploading a new file calls `clearAll()`, resetting all state: `fileText`, `fileName`, `error`, `selectedLine`, `highlightedLine`, `showOutline` (→ `true`), `showDmlFilter` (→ `true`), `showRuler` (→ `false`), `showCallHierarchy` (→ `true`), `showHelper` (→ `false`).
+### File upload and `clearAll()`
+- Accepted extensions: `.txt`, `.md`, `.json`, `.csv`, `.log`, `.rpgle`, `.sqlrpgle` (case-insensitive regex `/(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i`).
+- `handleFileUpload` calls `clearAll()` immediately before checking `file` — cancelling the file picker also resets all state.
+- Disallowed extensions are rejected without loading content, showing: `"Please upload a text-based file (.txt, .md, .json, .csv, .log, .rpgle, .sqlrpgle)"`.
+- File read failures show: `"Error reading file. Please try again."`.
+- `clearAll()` resets:
+  - `fileText` → `""`, `fileName` → `""`, `error` → `""`
+  - `selectedLine` → `null`, `highlightedLine` → `null`
+  - `showOutline` → `true`, `showDmlFilter` → `true`, `showRuler` → `false`, `showCallHierarchy` → `true`, `showHelper` → `false`
 
-### Line parsing (`lineInfo` memo)
-Each line is processed in document order with a running `scope` counter (starts at 0). Every line produces:
+### Line parsing (`parseLines` / `lineInfo` memo)
+Each line (split on `"\n"`) is uppercased and processed in document order with running `scope` (starts at `0`) and subroutine tracking state. Every line produces:
 
 | Field | Description |
 |---|---|
-| `text` | Uppercased raw line text |
-| `colorScope` | Scope level used to compute background colour |
-| `backgroundColor` | RGBA colour string (empty string at scope 0) |
-| `marker` | `true` when the line carries a structural keyword (IF/DO/FOR/MONITOR/SELECT, ELSE/WHEN/OTHER, END*) |
-| `isOpenMarker` | `true` when the operator is a scope-opening keyword (IF/DO/FOR/MONITOR/SELECT) |
-| `isCloseMarker` | `true` when the operator is a scope-closing END* keyword (excluding ENDSR) |
+| `text` | Uppercased raw line text (`rawLine.toUpperCase()`) |
+| `colorScope` | Scope level used for `backgroundColor` and the `DBGxxx` label |
+| `backgroundColor` | RGBA color string from `scopeBackground(colorScope)` (`""` at scope 0) |
+| `marker` | `true` for scope-opening (`IF`/`DO`/`FOR`/`MONITOR`/`SELECT`), scope-closing (`END*` except `ENDSR` and `ENDCS`), and `ELSE`/`WHEN`/`OTHER` |
+| `isOpenMarker` | `true` for scope-opening keywords (`IF`, `DO`, `FOR`, `MONITOR`, `SELECT`) |
+| `isCloseMarker` | `true` for `END*` keywords excluding `ENDSR` and `ENDCS` |
 | `subRoutineName` | Name of the currently open subroutine, or `""` |
-| `subRoutineColor` | Random HSL colour assigned to the subroutine bar; captured on ENDSR too (for the closing line) |
-| `operator` | Trimmed operator string extracted from columns 26–35 (or `""` for comment/short lines) |
+| `subRoutineColor` | Random HSL color assigned to the subroutine bar; retained on the `ENDSR` line itself |
+| `operator` | Trimmed operator from columns 26–35 (or `""` for comment/short lines) |
 
-**Comment skip:** if `safeSubstrRune(text, 6, 1) === "*"` the line is a comment — operator extraction and scope changes are skipped entirely.
+- **Length guard:** `text.length > 25 && text.length > 6` (note: `&& text.length > 6` is redundant since `> 25` implies `> 6`).
+- **Comment skip:** if `safeSubstrRune(text, 6, 1) === "*"`, operator extraction, scope changes, and subroutine tracking are skipped.
+- **Operator extraction:** `safeSubstrRune(text, 25, 10).trim()`.
 
-**Minimum length guard:** operator extraction only runs when `text.length > 25 && text.length > 6`.
+### Scope rules (`classifyOperator` + `parseLines`)
+Keywords are matched by prefix using `opIs(operator, ...keywords)`:
 
-**Operator extraction:** `operator = safeSubstrRune(text, 25, 10).trim()` (columns 26–35, 1-based).
+| Operator prefix | `scope` change | `colorScope` | `marker` | `isOpenMarker` | `isCloseMarker` |
+|---|---|---|---|---|---|
+| `IF`, `DO`, `FOR`, `MONITOR`, `SELECT` | `scope += 1` *before* capturing `colorScope` | `scope` after increment | `true` | `true` | `false` |
+| `END` (excluding `ENDSR`, `ENDCS`) | `scope -= 1` *after* capturing `colorScope` | `scope` before decrement | `true` | `false` | `true` |
+| `ELSE`, `WHEN`, `OTHER` | none | current `scope` | `true` | `false` | `false` |
+| All other non-comment lines | none | current `scope` | `false` | `false` | `false` |
 
-### Scope rules
-
-| Condition | `scope` change | `colorScope` |
-|---|---|---|
-| Operator prefix is `IF`, `DO`, `FOR` (3), `MONITOR` (7), or `SELECT` (6) | `scope += 1` *before* colour is captured | `scope` after increment |
-| Operator prefix is `ELSE`, `WHEN`, or `OTHER` | none | current `scope` |
-| Operator starts with `END` **and** is not `ENDSR` or `ENDCS` | `scope -= 1` *after* colour is captured | `scope + 1` (the scope before decrement) |
-| All other non-comment lines | none | current `scope` |
-
-All scope-changing / ELSE-like keywords also set `marker = true`.
-
-### Background colour formula
-```
-color = 255 - ((colorScope % 17) + 1) * 15
-shift = 250 - Math.floor(colorScope / 17) * 50
-backgroundColor = colorScope !== 0
-  ? `rgba(${color}, ${color}, ${shift}, 0.6)`
-  : ""          // scope 0 → no background tint
+### Background color formula (`scopeBackground`)
+```js
+if (colorScope === 0) return "";
+const grey = 255 - ((colorScope % 17) + 1) * 15;
+const blue = 250 - Math.floor(colorScope / 17) * 50;
+return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
 ```
 
 ### Subroutine tracking
-- **BEGSR:** `subRoutineName` is set to `safeSubstrRune(text, 11, 10).trim()` (the SR name from columns 12–21); a new random HSL colour is assigned to `subRoutineColor`.
-- **ENDSR:** `subRoutineEndColor` is captured from `subRoutineColor` (so the ENDSR line itself gets the colour), then both `subRoutineName` and `subRoutineColor` are cleared.
-- Each line's rendered `lineSubRoutineColor` = `subRoutineColor || subRoutineEndColor`; `subRoutineEndColor` is then reset to `""` so only the ENDSR line receives it.
-- Lines inside a subroutine render a solid-colour left bar; lines outside render a transparent circle placeholder.
+- **BEGSR:** `parseLines` matches via prefix `opIs(operator, "BEGSR")`, sets `subRoutineName` to `safeSubstrRune(text, 11, 10).trim()` (columns 12–21), and assigns a random color via `randomHslColor()` (`hsl(${h}, 70%, 45%)`).
+  - *Quirk:* `parseLines` uses prefix matching (`opIs(operator, "BEGSR")`), whereas `subroutineIndex` filters by exact match (`info.operator === "BEGSR"`). If a `BEGSR` operator ever had trailing characters, it would be tracked in `parseLines` but omitted from `subroutineIndex` and uninitialized in `callMap`.
+- **ENDSR:** `parseLines` matches via prefix `opIs(operator, "ENDSR")`, saves `subRoutineColor` into `subRoutineEndColor`, then clears both `subRoutineName` and `subRoutineColor`.
+- Each line's stored `subRoutineColor` is `subRoutineColor || subRoutineEndColor`; `subRoutineEndColor` is immediately reset to `""` so only the `ENDSR` line retains the bar color after `subRoutineName` is cleared.
 
-### Line highlight
-- **Plain click** (no modifier) on any line calls `toggleHighlight(index)`.
-- `toggleHighlight` sets `highlightedLine = index`, or clears it to `null` if the same line is clicked again. Only **one line** can be highlighted at a time.
-- A highlighted line shows a solid `MARKER_COLOR` right-side bar from `<HighlightSelected visible={true} />`.
-- Highlight is independent of the popup — it does **not** open the scope-block popup.
+### Row visual elements
+- **`SubroutineBar` (left):** 5px-wide × `1.675rem`-tall vertical bar (`borderRadius: "0px"`) in the subroutine's HSL color; transparent placeholder (`borderRadius: "50%"`) outside subroutines.
+- **`MarkerDot` (left of DBG label):** 10px × 10px circular dot (`borderRadius: "50%"`) in `MARKER_COLOR` (`"#db2373"`) when `visible` is true; transparent otherwise. In the main list, clicking a visible dot (`marker === true`) calls `e.stopPropagation()` and `toggleLine(index)`. Note: `.markerDot:hover` in `src/App.css` applies `cursor: pointer; background-color: #ffcde3 !important` on hover even for non-marker placeholders.
+- **`LineContent`:** renders `DBG` + 3-digit zero-padded `colorScope` (e.g. `DBG001`) in a `<pre>` and the line `text` in a second `<pre>`, both bold when `marker === true` and shaded with `backgroundColor`.
+- **`HighlightSelected` (right):** 5px-wide × `1.675rem`-tall vertical bar (`marginLeft: "auto"`, `marginRight: "0.25rem"`) in `MARKER_COLOR` when `highlightedLine === index` (transparent placeholder otherwise). Rendered in both the main list and popup rows.
 
-### Line selection (popup trigger)
-- **Alt+Click** on any line, or pressing `r` / `R` / `พ` / `ฑ` while a line is focused, calls `toggleLine(index)`.
-- `toggleLine` sets `selectedLine = { index }`, or clears it to `null` if the same line is clicked again.
-- Selecting a line opens the scope-block popup (driven by `selectedLine`).
-- **Escape**, clicking the overlay, or clicking the ✕ button clears `selectedLine` and closes the popup.
+### Line highlight and Alt cursor
+- **Plain left-click** (`e.button === 0` with no Ctrl/Shift/Alt/Meta modifier) calls `toggleHighlight(index)`: sets `highlightedLine = index`, or clears it to `null` if the same line is clicked again. Only one line can be highlighted at a time, and highlighting is independent of the scope-block popup.
+- `altHeld` tracks whether **Alt** is held (`keydown`/`keyup` on `window`). Inline style sets `cursor: altHeld ? "pointer" : "default"` as a visual hint for Alt+Click.
+- *CSS override:* `.line-row:hover { cursor: pointer; }` in `src/App.css` visually overrides the non-Alt `cursor: default` whenever hovering a line row.
+
+### Scope-block popup (`selectedLine` and `getPopupRange`)
+- **Open / toggle triggers** (all call `toggleLine(index)`, toggling `selectedLine` between `{ index }` and `null`):
+  - **Alt+Click** on any line row
+  - Pressing `r` / `R` / `พ` / `ฑ` (`POPUP_KEYS`) while a line row is focused (`tabIndex={0}`)
+  - Clicking a **marker dot** (only when `marker === true`; calls `e.stopPropagation()` so it does not trigger highlight)
+- **Close triggers:** toggling the same line again, pressing **Escape** (clears `selectedLine` only — does **not** close `showHelper`), clicking the overlay, or clicking the `✕` button.
 - Background scroll is locked (`document.body.style.overflow = "hidden"`) while `selectedLine` is set.
-- Click on marker dot to open popup
-
-### Alt key cursor
-- `altHeld` state tracks whether the **Alt** key is currently held (via `keydown`/`keyup` on `window`).
-- While Alt is held, the cursor changes to `pointer` as a visual hint for Alt+Click.
-
-### Scope-block popup
-- Triggered by **Alt+Click** on any line, or by pressing `r` / `R` / `พ` / `ฑ` while a line is focused.
-- Clicking the same line again, pressing **Escape**, or clicking the overlay closes the popup.
-- Background scroll is locked while the popup is open (see line selection above).
-- **Block selection — three cases** based on the clicked line's `colorScope` and subroutine context:
-  - **Case A (`colorScope > 0`):** `base = max(0, clickedLine.colorScope)`. Walk backward to the nearest line with `colorScope === base && isOpenMarker` (unless the clicked line itself is the opener); walk forward to the nearest line with `colorScope === base && isCloseMarker` (unless the clicked line itself is the closer). Stop early if any line's `colorScope` drops below `base`.
-  - **Case B (`colorScope === 0`, inside a named subroutine or on the ENDSR line):** bound to the BEGSR…ENDSR block of that subroutine. ENDSR detection: `subRoutineName === "" && subRoutineColor !== ""` and the preceding line has a non-empty `subRoutineName`.
-  - **Case C (`colorScope === 0`, Main scope):** walk outward while the adjacent line is NOT inside any subroutine (`subRoutineName === "" && subRoutineColor === ""`). Includes higher-DBG lines nested within Main scope.
-- **Popup marker highlight:** within the popup a marker bar is shown in `MARKER_COLOR` only on lines whose `colorScope` equals the clicked line's `colorScope`; all other marker bars are transparent.
-- **Popup header** shows the DBG level (e.g. `DBG001 or higher`), line count, and subroutine name (or "Main" if none).
-
-### DBG label
-Every line prefixes its content with `DBG` + the three-digit zero-padded `colorScope` (e.g. `DBG001`). This label is rendered in a separate `<pre>` to the left of the line text.
-
-### Marker bar
-A thin vertical bar (`MARKER_COLOR = "#db2373"`) is rendered to the left of every line whose `marker === true`. Non-marker lines show a transparent bar of the same dimensions to preserve alignment.
+- **Block selection (`getPopupRange`) — three cases:**
+  - **Case A (`colorScope > 0`):** `base = Math.max(0, clicked.colorScope)`. Walks backward to the nearest line with `colorScope === base && isOpenMarker` (unless the clicked line itself has `isOpenMarker`); walks forward to the nearest line with `colorScope === base && isCloseMarker` (unless the clicked line itself has `isCloseMarker`). Stops early if any line's `colorScope < base`.
+  - **Case B (`colorScope === 0`, inside a named subroutine or on the `ENDSR` line):** bound to the `BEGSR`…`ENDSR` block of that subroutine. `ENDSR` detection: `clicked.subRoutineName === "" && clicked.subRoutineColor !== "" && clickedIndex > 0 && lineInfo[clickedIndex - 1].subRoutineName !== ""`.
+  - **Case C (`colorScope === 0`, Main scope):** walks outward while adjacent lines are not inside any subroutine (`subRoutineName === "" && subRoutineColor === ""`). Includes higher-DBG lines nested within Main scope.
+- **Popup display:**
+  - Header: `DBG{pad3(popupBase)} or higher · {N} line(s) | {popupSubRoutine || "Main"}`.
+  - Marker dots inside the popup are shown in `MARKER_COLOR` only when `line.colorScope === clicked.colorScope`; other marker dots are transparent.
+  - Popup rows also render `<HighlightSelected visible={highlightedLine === line.index} />`.
 
 ### Clear button
-Uses `onClick` (single click) to call `clearAll()`, which resets: `fileText`, `fileName`, `error`, `selectedLine`, `highlightedLine`, `showOutline` (→ `true`), `showDmlFilter` (→ `true`), `showRuler` (→ `false`), `showCallHierarchy` (→ `true`), `showHelper` (→ `false`).
+Single click (`onClick`) invokes `clearAll()` (see [File upload and `clearAll()`](#file-upload-and-clearall)).
 
 ### FAB group
-A fixed button group at bottom-left of the viewport. **Help** is always visible. The remaining buttons (**Ruler**, **DML**, **Outline**, **Calls**) are only rendered when a file is loaded (`fileText` is non-empty). Each button toggles its corresponding boolean state; the active button uses `fabButtonActive` styling.
+Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always visible; the remaining buttons render only when `fileText` is non-empty. Active buttons apply `styles.fabButtonActive`.
 
 | Button | State toggled | Default |
 |---|---|---|
@@ -142,39 +149,50 @@ A fixed button group at bottom-left of the viewport. **Help** is always visible.
 | Calls | `showCallHierarchy` | `true` |
 
 ### Ruler
-- Controlled by `showRuler` state.
-- When enabled, a ruler row is inserted **above** the highlighted line (the line where `highlightedLine === index`).
-- The ruler row mirrors the layout of a normal line row (same widths, invisible DBG ghost label for alignment) and displays the RPGLE fixed-format column header: `"     CL0N01Factor1+++++++Opcode(E)+Factor2+++++++Result++++++++Len++D+HiLoEq....Comments"`.
-- Text colour: `#3b5bdb`; background: `#f0f4ff`; bottom border: `1px solid #c8d8ff`.
-- Only visible for the currently highlighted line.
+- Controlled by `showRuler` state; only visible for the currently highlighted line (`highlightedLine === index`).
+- Renders a row immediately **above** the highlighted line mirroring normal row layout (5px spacer, 10px spacer with `marginLeft: "1rem"`, hidden `DBG000` ghost `<pre>` for alignment).
+- Displays the RPGLE fixed-format column header: `"     CL0N01Factor1+++++++Opcode(E)+Factor2+++++++Result++++++++Len++D+HiLoEq....Comments"`.
+- Text color: `#3b5bdb`; background: `#f0f4ff`; bottom border: `1px solid #c8d8ff`.
 
-### Outline panel
-- Controlled by `showOutline` state; displayed top-right when a file is loaded.
-- Header shows `fileName`.
-- Populated by `subroutineIndex` memo: all lines whose `operator === "BEGSR"`, each carrying `{ ...lineInfo, lineIndex }`.
-- Each item is a button showing `subRoutineName`. Clicking it scrolls the matching `[data-line-index]` element into view (smooth, block-center) and calls `toggleHighlight(lineIndex)`.
-- If no subroutines are found, shows "No subroutines found".
+### Outline / Main Flow panel
+- Controlled by `showOutline` state; fixed top-right (`top: "2.5rem"`, `right: "1.5rem"`) when a file is loaded.
+- Header: `"Main Flow"`.
+- Backed by `mainFlow` (Main-scope `EXSR` calls where `info.subRoutineName === "" && /^EXSR/.test(info.operator)`), `callMap`, and `subroutineIndex`.
+- Empty states:
+  - When `highlightedLine === null`: `"Click a line to trace flow"`
+  - When `mainFlow.length === 0`: `"No EXSR calls in Main scope"`
+- Renders a recursive, cycle-safe call tree using local helpers:
+  - `srIsDescendant(target, rootSr, visited)` — checks whether `target` is reachable from `rootSr` in `callMap`.
+  - `renderCallTree(srName, depth, activePath, visited)` — recursively renders child callees prefixed with `↳ `, indented by `depth * 1.5rem`, cloning `visited` per branch.
+  - `buildActivePath(rootSr)` — DFS returning the path from top-level `rootSr` down to `activeSr`.
+- Active path highlighting (bold `MARKER_COLOR` with `borderLeft: "3px solid #db2373"`):
+  - When `highlightedLine` is inside a subroutine (`subRoutineName !== ""`), `activeSr` is that subroutine; matching top-level entries (direct or descendant) and their DFS path to `activeSr` are highlighted.
+  - When `highlightedLine` is in Main scope, the nearest preceding `mainFlow` entry (`entry.lineIndex <= highlightedLine`) is highlighted as active.
+- Click behavior:
+  - Top-level nodes scroll smoothly (`block: "center"`) to the `EXSR` call site in Main scope and call `toggleHighlight(lineIndex)`.
+  - Child `↳ callee` nodes look up the callee in `subroutineIndex`; if found, they scroll to its `BEGSR` line and call `toggleHighlight(calleeInfo.lineIndex)`.
 
 ### DML / Smart Search panel
-- Controlled by `showDmlFilter` state; displayed bottom-right when a file is loaded.
-- Header: "DML Operations".
-- Populated by `dmlLines` memo: all lines whose `operator` matches `/^(WRITE|UPDATE|DELETE)/`.
-- Each item shows the 1-based line number (`#0001` format), the `operator`, and the Factor2 value extracted via `safeSubstrRune(text, 35, 10).trim()` (columns 36–45).
-- Clicking an item scrolls to the line and calls `toggleHighlight(lineIndex)`.
-- If none found, shows "No WRITE / UPDATE / DELETE found".
+- Controlled by `showDmlFilter` state; fixed bottom-right (`bottom: "2rem"`, `right: "1.5rem"`) when a file is loaded.
+- Header: `"DML Operations"`.
+- Populated by `dmlLines` memo: lines whose `operator` matches `/^(WRITE|UPDATE|DELETE)/`.
+- Each item shows the 1-based line number (`#0001` format), `operator`, and Factor2 extracted via `safeSubstrRune(info.text, 35, 10).trim()` (columns 36–45, shown when non-empty).
+- Clicking an item scrolls to `[data-line-index]` (smooth, block center) and calls `toggleHighlight(info.lineIndex)`.
+- Empty state: `"No WRITE / UPDATE / DELETE found"`.
 
 ### Call Hierarchy panel
-- Controlled by `showCallHierarchy` state; displayed top-left when a file is loaded.
-- Header: "Call Hierarchy".
-- Populated by `callMap` memo: a map of `subRoutineName → string[]` listing all subroutines it calls via `EXSR`.
-  - Initialised with all BEGSR-defined subroutine names (empty arrays).
-  - For every line inside a named subroutine (`subRoutineName !== ""`) whose `operator` starts with `EXSR`, the callee name is read from `safeSubstrRune(text, 35, 10).trim()` (Factor2 columns 36–45) and appended if not already present.
-- Renders each subroutine as a parent button (scrolls + highlights its BEGSR line on click). Under it, each callee is an indented child button (scrolls + highlights the callee's BEGSR line, if found in `subroutineIndex`). Callee is prefixed with `↳`.
-- If no subroutines are found, shows "No subroutines found".
+- Controlled by `showCallHierarchy` state; fixed top-left (`top: "2.5rem"`, `left: "1.5rem"`) when a file is loaded.
+- Header: `"Call Hierarchy (Subroutine)"`, followed by a second dark sub-header displaying `fileName` (`backgroundColor: "#111"`, `color: "#cccccc"`).
+- Populated by `subroutineIndex` and `callMap` memo:
+  - `callMap` is initialized with every `subRoutineName` in `subroutineIndex` mapped to `[]`.
+  - For every line inside a named subroutine (`info.subRoutineName`) whose `operator` matches `/^EXSR/`, the callee is extracted via `safeSubstrRune(info.text, 35, 10).trim()` (columns 36–45) and appended if non-empty and not already present.
+- Renders each subroutine as a parent button (scrolls + highlights its `BEGSR` line) and its direct callees as indented child buttons prefixed with `↳ ` (scrolls + highlights the callee's `BEGSR` line if found in `subroutineIndex`).
+- Empty state: `"No subroutines found"`.
 
 ### Helper panel (keyboard shortcuts)
-- Controlled by `showHelper` state; shown as a modal overlay.
-- Clicking the overlay or the ✕ button closes it.
+- Controlled by `showHelper` state; modal overlay (`helperOverlay`).
+- Header: `"Keyboard Shortcuts"`.
+- Closed by clicking the overlay or the `✕` button (note: **Escape** does not close this modal).
 - Displays a table of keyboard shortcuts:
 
 | Key | Action |
@@ -189,5 +207,6 @@ A fixed button group at bottom-left of the viewport. **Help** is always visible.
 | Click line | Highlight line |
 | Click same line | Remove highlight |
 
-## Every BOB plans 
-Every BOB plans should keep into `Plans` folder insteads of root project.
+## BOB Plans
+
+Store all BOB plans in the `Plans/` folder instead of the project root.
