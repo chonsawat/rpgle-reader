@@ -60,6 +60,7 @@ export default function App() {
   const [showHelper, setShowHelper] = useState<boolean>(false);
   const [showSearch, setShowSearch] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [callSearchQuery, setCallSearchQuery] = useState<string>("");
   const [searchMode] = useState<SearchMode>("all");
 
   const viewerRef = useRef<FileViewerHandle>(null);
@@ -151,6 +152,7 @@ export default function App() {
     setShowHelper(false);
     setShowSearch(false);
     setSearchQuery("");
+    setCallSearchQuery("");
   }, []);
 
   // ---- keyboard / scroll effects ----
@@ -357,6 +359,8 @@ export default function App() {
           subroutineIndex={parsed.subroutineIndex}
           subroutineLineMap={parsed.subroutineLineMap}
           callMap={parsed.callMap}
+          searchQuery={callSearchQuery}
+          onSearchQueryChange={setCallSearchQuery}
           onJumpToLine={jumpToLine}
         />
       )}
