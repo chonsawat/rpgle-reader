@@ -1,5 +1,6 @@
+import { memo } from "react";
 import type { ReactNode } from "react";
-import type { CallMap, IndexedLineInfo, LineInfo, MainFlowEntry } from "../types/rpgle";
+import type { CallMap, LineInfo, MainFlowEntry, SubroutineLineMap } from "../types/rpgle";
 import { MARKER_COLOR, styles } from "../styles";
 
 interface OutlinePanelProps {
@@ -7,23 +8,18 @@ interface OutlinePanelProps {
   highlightedLine: number | null;
   mainFlow: MainFlowEntry[];
   callMap: CallMap;
-  subroutineIndex: IndexedLineInfo[];
-  onToggleHighlight: (index: number) => void;
+  subroutineLineMap: SubroutineLineMap;
+  onJumpToLine: (index: number) => void;
 }
 
-export default function OutlinePanel({
+const OutlinePanel = memo(function OutlinePanel({
   lineInfo,
   highlightedLine,
   mainFlow,
   callMap,
-  subroutineIndex,
-  onToggleHighlight,
+  subroutineLineMap,
+  onJumpToLine,
 }: OutlinePanelProps) {
-  // mainFlow แสดงเฉพาะ calleeName ที่ไม่ซ้ำกัน (เก็บรายการแรก ตัวซ้ำถูกละทิ้ง)
-  const uniqueMainFlow = mainFlow.filter(
-    (entry, idx) => mainFlow.findIndex((e) => e.calleeName === entry.calleeName) === idx,
-  );
-
   // ตรวจว่า srName อยู่ใน subtree ของ rootSr ใน callMap หรือไม่ (cycle-safe)
   const srIsDescendant = (target: string, rootSr: string, visited: Set<string> = new Set()): boolean => {
     if (visited.has(rootSr)) return false;
@@ -45,7 +41,7 @@ export default function OutlinePanel({
     const callees = callMap[srName] ?? [];
     if (callees.length === 0) return null;
     return callees.map((callee) => {
-      const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
+      const calleeLineIndex = subroutineLineMap[callee];
       const isOnPath = activePath.includes(callee);
       const indent = depth * 1.5;
       const childStyle = isOnPath
@@ -56,10 +52,8 @@ export default function OutlinePanel({
           <button
             style={childStyle}
             onClick={() => {
-              if (calleeInfo) {
-                const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
-                if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                onToggleHighlight(calleeInfo.lineIndex);
+              if (calleeLineIndex !== undefined) {
+                onJumpToLine(calleeLineIndex);
               }
             }}
           >
@@ -80,10 +74,10 @@ export default function OutlinePanel({
     if (info.subRoutineName !== "") {
       activeSr = info.subRoutineName;
     } else {
-      // Main scope — หา uniqueMainFlow entry ที่ lineIndex ≤ highlightedLine ที่ใกล้ที่สุด
+      // Main scope — หา mainFlow entry ที่ lineIndex ≤ highlightedLine ที่ใกล้ที่สุด
       let best = -1;
-      uniqueMainFlow.forEach((entry, i) => {
-        if (entry.lineIndex <= highlightedLine && entry.lineIndex > (best === -1 ? -1 : uniqueMainFlow[best].lineIndex)) {
+      mainFlow.forEach((entry, i) => {
+        if (entry.lineIndex <= highlightedLine && entry.lineIndex > (best === -1 ? -1 : mainFlow[best].lineIndex)) {
           best = i;
         }
       });
@@ -108,7 +102,7 @@ export default function OutlinePanel({
     return dfs(rootSr, [rootSr]) ?? [];
   };
 
-  const activeMainCallee = activeMainIdx !== null ? uniqueMainFlow[activeMainIdx].calleeName : null;
+  const activeMainCallee = activeMainIdx !== null ? mainFlow[activeMainIdx].calleeName : null;
 
   return (
     <div
@@ -127,12 +121,12 @@ export default function OutlinePanel({
           <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
             Click a line to trace flow naja
           </div>
-        ) : uniqueMainFlow.length === 0 ? (
+        ) : mainFlow.length === 0 ? (
           <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
             No EXSR calls in Main scope
           </div>
         ) : (
-          uniqueMainFlow.map(({ lineIndex, calleeName }, idx) => {
+          mainFlow.map(({ lineIndex, calleeName }) => {
             const topOnPath = activeSr !== null
               ? calleeName === activeSr || srIsDescendant(activeSr, calleeName)
               : activeMainCallee === calleeName;
@@ -142,14 +136,10 @@ export default function OutlinePanel({
               : styles.outlineItem;
 
             return (
-              <div key={idx} style={{ borderBottom: "1px solid #f0f0f0" }}>
+              <div key={lineIndex} style={{ borderBottom: "1px solid #f0f0f0" }}>
                 <button
                   style={topStyle}
-                  onClick={() => {
-                    const el = document.querySelector(`[data-line-index="${lineIndex}"]`);
-                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                    onToggleHighlight(lineIndex);
-                  }}
+                  onClick={() => onJumpToLine(lineIndex)}
                 >
                   {calleeName}
                 </button>
@@ -161,4 +151,6 @@ export default function OutlinePanel({
       </div>
     </div>
   );
-}
+});
+
+export default OutlinePanel;

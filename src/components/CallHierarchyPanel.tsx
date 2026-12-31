@@ -1,23 +1,25 @@
-import { useMemo } from "react";
-import type { CallMap, IndexedLineInfo } from "../types/rpgle";
+import { memo, useMemo } from "react";
+import type { CallMap, IndexedLineInfo, SubroutineLineMap } from "../types/rpgle";
 import { styles } from "../styles";
 
 interface CallHierarchyPanelProps {
   fileName: string;
   subroutineIndex: IndexedLineInfo[];
+  subroutineLineMap: SubroutineLineMap;
   callMap: CallMap;
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
-  onToggleHighlight: (index: number) => void;
+  onJumpToLine: (index: number) => void;
 }
 
-export default function CallHierarchyPanel({
+const CallHierarchyPanel = memo(function CallHierarchyPanel({
   fileName,
   subroutineIndex,
+  subroutineLineMap,
   callMap,
   searchQuery,
   onSearchQueryChange,
-  onToggleHighlight,
+  onJumpToLine,
 }: CallHierarchyPanelProps) {
   const normalizedQuery = searchQuery.trim().toUpperCase();
 
@@ -77,7 +79,7 @@ export default function CallHierarchyPanel({
           value={searchQuery}
           onChange={(e) => onSearchQueryChange(e.target.value)}
           placeholder="Search subroutine..."
-          style={{ ...styles.searchInput, fontSize: "0.8rem", padding: "0.25rem 0.5rem" }}
+          style={{ ...styles.searchInput, flex: 1, minWidth: 0, width: "auto", fontSize: "0.8rem", padding: "0.25rem 0.5rem" }}
           aria-label="Search call hierarchy"
         />
         {searchQuery && (
@@ -105,25 +107,19 @@ export default function CallHierarchyPanel({
             <div key={info.lineIndex} style={{ borderBottom: "1px solid #f0f0f0" }}>
               <button
                 style={styles.outlineItem}
-                onClick={() => {
-                  const el = document.querySelector(`[data-line-index="${info.lineIndex}"]`);
-                  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                  onToggleHighlight(info.lineIndex);
-                }}
+                onClick={() => onJumpToLine(info.lineIndex)}
               >
                 {info.subRoutineName}
               </button>
               {callees.map((callee) => {
-                const calleeInfo = subroutineIndex.find((s) => s.subRoutineName === callee);
+                const calleeLineIndex = subroutineLineMap[callee];
                 return (
                   <button
                     key={callee}
                     style={{ ...styles.outlineItem, paddingLeft: "1.5rem", color: "#57606a", fontSize: "0.8rem" }}
                     onClick={() => {
-                      if (calleeInfo) {
-                        const el = document.querySelector(`[data-line-index="${calleeInfo.lineIndex}"]`);
-                        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                        onToggleHighlight(calleeInfo.lineIndex);
+                      if (calleeLineIndex !== undefined) {
+                        onJumpToLine(calleeLineIndex);
                       }
                     }}
                   >
@@ -137,4 +133,6 @@ export default function CallHierarchyPanel({
       </div>
     </div>
   );
-}
+});
+
+export default CallHierarchyPanel;

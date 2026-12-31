@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { styles } from "../styles";
 
 interface SubroutineBarProps {
@@ -5,7 +6,7 @@ interface SubroutineBarProps {
 }
 
 /** แถบสีซ้ายสำหรับแสดง subroutine */
-export default function SubroutineBar({ color }: SubroutineBarProps) {
+const SubroutineBar = memo(function SubroutineBar({ color }: SubroutineBarProps) {
   return (
     <div
       className="subroutineMarker"
@@ -16,4 +17,6 @@ export default function SubroutineBar({ color }: SubroutineBarProps) {
       }}
     />
   );
-}
+});
+
+export default SubroutineBar;

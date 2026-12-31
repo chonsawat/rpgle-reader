@@ -1,13 +1,13 @@
-import type { IndexedLineInfo } from "../types/rpgle";
-import { safeSubstrRune } from "../utils/rpgle";
+import { memo } from "react";
+import type { DmlLineEntry } from "../types/rpgle";
 import { styles } from "../styles";
 
 interface DmlPanelProps {
-  dmlLines: IndexedLineInfo[];
-  onToggleHighlight: (index: number) => void;
+  dmlLines: DmlLineEntry[];
+  onJumpToLine: (index: number) => void;
 }
 
-export default function DmlPanel({ dmlLines, onToggleHighlight }: DmlPanelProps) {
+const DmlPanel = memo(function DmlPanel({ dmlLines, onJumpToLine }: DmlPanelProps) {
   return (
     <div
       style={{
@@ -27,30 +27,25 @@ export default function DmlPanel({ dmlLines, onToggleHighlight }: DmlPanelProps)
             No WRITE / UPDATE / DELETE found
           </div>
         ) : (
-          dmlLines.map((info) => {
-            const factor2 = safeSubstrRune(info.text, 35, 10).trim();
-            return (
-              <button
-                key={info.lineIndex}
-                style={styles.outlineItem}
-                onClick={() => {
-                  const el = document.querySelector(`[data-line-index="${info.lineIndex}"]`);
-                  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                  onToggleHighlight(info.lineIndex);
-                }}
-              >
-                <span style={{ color: "#57606a", fontSize: "0.8rem", display: "block" }}>
-                  #{String(info.lineIndex + 1).padStart(4, "0")}
-                </span>
-                <span style={{ fontWeight: "600", display: "block" }}>{info.operator}</span>
-                {factor2 && (
-                  <span style={{ color: "#57606a", fontSize: "0.8rem", display: "block" }}>{factor2}</span>
-                )}
-              </button>
-            );
-          })
+          dmlLines.map((info) => (
+            <button
+              key={info.lineIndex}
+              style={styles.outlineItem}
+              onClick={() => onJumpToLine(info.lineIndex)}
+            >
+              <span style={{ color: "#57606a", fontSize: "0.8rem", display: "block" }}>
+                #{String(info.lineIndex + 1).padStart(4, "0")}
+              </span>
+              <span style={{ fontWeight: "600", display: "block" }}>{info.operator}</span>
+              {info.factor2 && (
+                <span style={{ color: "#57606a", fontSize: "0.8rem", display: "block" }}>{info.factor2}</span>
+              )}
+            </button>
+          ))
         )}
       </div>
     </div>
   );
-}
+});
+
+export default DmlPanel;

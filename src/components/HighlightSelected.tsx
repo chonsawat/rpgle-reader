@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { MARKER_COLOR, styles } from "../styles";
 
 interface HighlightSelectedProps {
@@ -6,7 +7,10 @@ interface HighlightSelectedProps {
 }
 
 /** Highlight bar shown on the right side of a selected line */
-export default function HighlightSelected({ visible, color = MARKER_COLOR }: HighlightSelectedProps) {
+const HighlightSelected = memo(function HighlightSelected({
+  visible,
+  color = MARKER_COLOR,
+}: HighlightSelectedProps) {
   return (
     <div
       style={{
@@ -18,4 +22,6 @@ export default function HighlightSelected({ visible, color = MARKER_COLOR }: Hig
       }}
     />
   );
-}
+});
+
+export default HighlightSelected;
