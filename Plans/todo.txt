@@ -1,3 +1,9 @@
-- Main flow 
-    - Main flow has bug it still hightlight subroutine which called but currently selected line not inside that subroutine
-    - Main flow show dupplicate flow if the selected line was DML operation with the same file (Example. WRITE RREPORT has different condition around 3 case, Main flow will show 3 time of flow)
+- Feature
+    - Add page for open inner copybook
+    - Add Button to toggle line number
+    - Search by mode 
+        - Add Search button at FAB group, then popup search windows
+        - Search by name was used in which line match and surround by -2 and +2 line in each match
+        - Filter match (e.g. Subroutine, Variable)
+    - Call hierarchy
+        - Add search bar
