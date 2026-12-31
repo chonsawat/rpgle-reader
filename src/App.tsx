@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import type { ChangeEvent } from "react";
 import { safeSubstrRune } from "./utils/rpgle";
 import { styles } from "./styles";
@@ -276,11 +276,25 @@ export default function App() {
     }));
   }
 
+  const clearAll = useCallback(() => {
+    setFileText("");
+    setFileName("");
+    setError("");
+    setSelectedLine(null);
+    setHighlightedLine(null);
+    setShowOutline(true);
+    setShowDmlFilter(true);
+    setShowRuler(false);
+    setShowCallHierarchy(true);
+    setShowHelper(false);
+  }, []);
+
   // ---- keyboard / scroll effects ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelectedLine(null);
       if (e.key === "Alt") setAltHeld(true);
+      if (e.key === "Delete" && fileText) clearAll();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === "Alt") setAltHeld(false);
@@ -291,7 +305,7 @@ export default function App() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, []);
+  }, [fileText, clearAll]);
 
   useEffect(() => {
     document.body.style.overflow = selectedLine ? "hidden" : "";
@@ -304,19 +318,6 @@ export default function App() {
 
   const toggleHighlight = (index: number) =>
     setHighlightedLine((prev) => (prev === index ? null : index));
-
-  const clearAll = () => {
-    setFileText("");
-    setFileName("");
-    setError("");
-    setSelectedLine(null);
-    setHighlightedLine(null);
-    setShowOutline(true);
-    setShowDmlFilter(true);
-    setShowRuler(false);
-    setShowCallHierarchy(true);
-    setShowHelper(false);
-  };
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
