@@ -111,43 +111,54 @@ export default function OutlinePanel({
   const activeMainCallee = activeMainIdx !== null ? uniqueMainFlow[activeMainIdx].calleeName : null;
 
   return (
-    <div style={{ ...styles.outlinePanel, top: "2.5rem", right: "1.5rem" }}>
-      <div style={styles.outlinePanelHeader}>Main Flow</div>
-      {highlightedLine === null ? (
-        <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
-          Click a line to trace flow naja
-        </div>
-      ) : uniqueMainFlow.length === 0 ? (
-        <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
-          No EXSR calls in Main scope
-        </div>
-      ) : (
-        uniqueMainFlow.map(({ lineIndex, calleeName }, idx) => {
-          const topOnPath = activeSr !== null
-            ? calleeName === activeSr || srIsDescendant(activeSr, calleeName)
-            : activeMainCallee === calleeName;
-          const activePath = topOnPath ? buildActivePath(calleeName) : [];
-          const topStyle = topOnPath
-            ? { ...styles.outlineItem, fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
-            : styles.outlineItem;
+    <div
+      style={{
+        ...styles.outlinePanel,
+        top: "2.5rem",
+        right: "1.5rem",
+        display: "flex",
+        flexDirection: "column",
+        overflow: "hidden",
+      }}
+    >
+      <div style={{ ...styles.outlinePanelHeader, flexShrink: 0 }}>Main Flow</div>
+      <div style={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
+        {highlightedLine === null ? (
+          <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
+            Click a line to trace flow naja
+          </div>
+        ) : uniqueMainFlow.length === 0 ? (
+          <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
+            No EXSR calls in Main scope
+          </div>
+        ) : (
+          uniqueMainFlow.map(({ lineIndex, calleeName }, idx) => {
+            const topOnPath = activeSr !== null
+              ? calleeName === activeSr || srIsDescendant(activeSr, calleeName)
+              : activeMainCallee === calleeName;
+            const activePath = topOnPath ? buildActivePath(calleeName) : [];
+            const topStyle = topOnPath
+              ? { ...styles.outlineItem, fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
+              : styles.outlineItem;
 
-          return (
-            <div key={idx} style={{ borderBottom: "1px solid #f0f0f0" }}>
-              <button
-                style={topStyle}
-                onClick={() => {
-                  const el = document.querySelector(`[data-line-index="${lineIndex}"]`);
-                  if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                  onToggleHighlight(lineIndex);
-                }}
-              >
-                {calleeName}
-              </button>
-              {renderCallTree(calleeName, 1, activePath)}
-            </div>
-          );
-        })
-      )}
+            return (
+              <div key={idx} style={{ borderBottom: "1px solid #f0f0f0" }}>
+                <button
+                  style={topStyle}
+                  onClick={() => {
+                    const el = document.querySelector(`[data-line-index="${lineIndex}"]`);
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                    onToggleHighlight(lineIndex);
+                  }}
+                >
+                  {calleeName}
+                </button>
+                {renderCallTree(calleeName, 1, activePath)}
+              </div>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }
