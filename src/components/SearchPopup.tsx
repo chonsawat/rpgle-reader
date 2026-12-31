@@ -51,6 +51,16 @@ function buildSearchSnippets(
   return { snippets, totalMatches: matchIndices.length };
 }
 
+/** ดึงชื่อ subroutine ของบรรทัด (รองรับบรรทัด ENDSR ที่ subRoutineName ถูกเคลียร์แล้ว) */
+function getSubroutineLabel(lineInfo: LineInfo[], index: number): string {
+  const info = lineInfo[index];
+  if (info.subRoutineName) return info.subRoutineName;
+  if (info.subRoutineColor && index > 0 && lineInfo[index - 1].subRoutineName) {
+    return lineInfo[index - 1].subRoutineName;
+  }
+  return "Main";
+}
+
 /** ไฮไลต์ substring ที่ตรงกับคำค้นหาแบบไม่สนตัวพิมพ์เล็ก/ใหญ่ */
 function highlightMatches(text: string, query: string): ReactNode {
   const needle = query.trim().toUpperCase();
@@ -216,9 +226,14 @@ export default function SearchPopup({
                 );
               }
 
+              const srLabels = Array.from(
+                new Set(snippet.matchIndices.map((idx) => getSubroutineLabel(lineInfo, idx))),
+              );
+
               return (
                 <div key={snippet.start}>
                   {snippetIdx > 0 && <div style={styles.searchDivider} />}
+                  <div style={styles.searchSnippetHeader}>{srLabels.join(" / ")}</div>
                   {rows}
                 </div>
               );
