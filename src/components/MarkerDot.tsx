@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { CSSProperties, MouseEventHandler } from "react";
 import { MARKER_COLOR, styles } from "../styles";
 
@@ -9,7 +10,12 @@ interface MarkerDotProps {
 }
 
 /** จุดกลมแสดง marker (IF/ELSE/END เป็นต้น) */
-export default function MarkerDot({ visible, color = MARKER_COLOR, style: extraStyle, onClick }: MarkerDotProps) {
+const MarkerDot = memo(function MarkerDot({
+  visible,
+  color = MARKER_COLOR,
+  style: extraStyle,
+  onClick,
+}: MarkerDotProps) {
   return (
     <div
       className="markerDot"
@@ -22,4 +28,6 @@ export default function MarkerDot({ visible, color = MARKER_COLOR, style: extraS
       }}
     />
   );
-}
+});
+
+export default MarkerDot;
