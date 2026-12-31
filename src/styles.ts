@@ -136,9 +136,6 @@ export const styles = {
     position: "relative",
   },
   rulerRow: {
-    position: "sticky",
-    top: 0,
-    zIndex: 2,
     display: "flex",
     alignItems: "center",
     height: `${ROW_HEIGHT}px`,
@@ -250,7 +247,7 @@ export const styles = {
     color: "#333",
     width: "70vw",
     height: "40vw",
-    maxWidth: "80vw",
+    maxWidth: "70vw",
     maxHeight: "80vh",
     display: "flex",
     flexDirection: "column",
