@@ -37,7 +37,7 @@ No test framework is configured.
 - `src/App.tsx` — root component owning UI state, Web Worker lifecycle, popup memo, keyboard/scroll effects, and composition of UI components:
   - Local types: `PopupData`
   - Top-level helpers: `isEditableTarget`
-  - State: `parsed` (`ParsedFileData | null`), `fileName`, `error`, `isParsing`, `selectedLine`, `highlightedLine`, `showOutline`, `showDmlFilter`, `showRuler`, `showCallHierarchy`, `showHelper`, `showSearch`, `searchQuery`, `searchMode`
+  - State: `parsed` (`ParsedFileData | null`), `fileName`, `error`, `isParsing`, `selectedLine`, `highlightedLine`, `showOutline`, `showDmlFilter`, `showRuler`, `showCallHierarchy`, `showHelper`, `showSearch`, `searchQuery`, `callSearchQuery`, `searchMode`
   - Refs: `viewerRef` (`FileViewerHandle`), `workerRef` (`Worker | null`), `activeJobIdRef` (guards against stale worker responses)
   - Handlers (memoized via `useCallback`): `ensureWorker`, `clearAll`, `toggleLine`, `toggleHighlight`, `jumpToLine`, `closePopup`, `closeHelper`, `openSearch`, `closeSearch`, `toggleHelper`, `toggleRuler`, `toggleDmlFilter`, `toggleOutline`, `toggleCallHierarchy`, `handleFileUpload`
 - `src/utils/parser.ts` — single-pass RPGLE parser and popup block range resolver:
@@ -92,7 +92,7 @@ No test framework is configured.
 - `clearAll()` (memoized via `useCallback`) increments `activeJobIdRef.current` and resets:
   - `parsed` → `null`, `fileName` → `""`, `error` → `""`, `isParsing` → `false`
   - `selectedLine` → `null`, `highlightedLine` → `null`
-  - `showOutline` → `true`, `showDmlFilter` → `true`, `showRuler` → `false`, `showCallHierarchy` → `true`, `showHelper` → `false`, `showSearch` → `false`, `searchQuery` → `""`
+  - `showOutline` → `true`, `showDmlFilter` → `true`, `showRuler` → `false`, `showCallHierarchy` → `true`, `showHelper` → `false`, `showSearch` → `false`, `searchQuery` → `""`, `callSearchQuery` → `""`
 
 ### Line parsing (`parseRpgle` in `src/utils/parser.ts`)
 Input text has CRLF/CR line endings normalized (`/\r\n?/g` → `"\n"`) before splitting on `"\n"`. Each line is uppercased and processed in a single pass with running `scope` (starts at `0`) and subroutine tracking state, returning `ParsedFileData`: `lineInfo`, `subroutineIndex`, `subroutineLineMap`, `dmlLines`, `callMap`, `mainFlow`, and `maxLineLength`.
@@ -235,13 +235,16 @@ Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always 
 - Empty state: `"No WRITE / UPDATE / DELETE found"`.
 
 ### Call Hierarchy panel (`CallHierarchyPanel`)
-- Controlled by `showCallHierarchy` state; fixed top-left (`top: "2.5rem"`, `left: "1.5rem"`) when a file is loaded, with sticky headers and a scrollable body.
-- Header: `"Call Hierarchy (Subroutine)"`, followed by a second dark sub-header displaying `fileName` (`backgroundColor: "#111"`, `color: "#cccccc"`).
+- Controlled by `showCallHierarchy` and `callSearchQuery` state; fixed top-left (`top: "2.5rem"`, `left: "1.5rem"`) when a file is loaded, with sticky headers, a search bar, and a scrollable body.
+- Header: `"Call Hierarchy (Subroutine)"`, followed by a second dark sub-header displaying `fileName` (`backgroundColor: "#111"`, `color: "#cccccc"`), and a search input (`placeholder="Search subroutine..."`, with an inline `✕` clear button when non-empty).
 - Backed by `subroutineIndex`, `subroutineLineMap`, and `callMap` computed in `parseRpgle`:
   - `callMap` is initialized with every `subRoutineName` (where `operator === "BEGSR"`) mapped to `[]`.
   - For every line inside a named subroutine (`info.subRoutineName`) whose `operator` matches `/^EXSR/`, the callee is extracted from columns 36–45 and appended if non-empty and not already present.
-- Renders each subroutine as a parent button (calls `onJumpToLine(info.lineIndex)`) and its direct callees as indented child buttons prefixed with `↳ ` (calls `onJumpToLine(subroutineLineMap[callee])` if found).
-- Empty state: `"No subroutines found"`.
+- Filtering (`useMemo`, case-insensitive trimmed substring match on `searchQuery`):
+  - If the parent subroutine name matches, it is shown with **all** of its callees.
+  - Otherwise, if one or more of its callees match, the parent is shown with **only** the matching callees.
+- Renders each subroutine as a parent button (calls `onJumpToLine(info.lineIndex)`) and its callees as indented child buttons prefixed with `↳ ` (calls `onJumpToLine(subroutineLineMap[callee])` if found).
+- Empty states: `"No subroutines found"` and `"No matching subroutines"`.
 
 ### Helper panel (`HelperPanel`)
 - Controlled by `showHelper` state; modal overlay (`helperOverlay`).
