@@ -13,6 +13,7 @@ import type {
 import FileUpload from "./components/FileUpload";
 import FileViewer from "./components/FileViewer";
 import ScopePopup from "./components/ScopePopup";
+import SearchPopup from "./components/SearchPopup";
 import HelperPanel from "./components/HelperPanel";
 import FabGroup from "./components/FabGroup";
 import OutlinePanel from "./components/OutlinePanel";
@@ -211,6 +212,9 @@ export default function App() {
   const [showRuler, setShowRuler] = useState<boolean>(false);
   const [showCallHierarchy, setShowCallHierarchy] = useState<boolean>(true);
   const [showHelper, setShowHelper] = useState<boolean>(false);
+  const [showSearch, setShowSearch] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [callSearchQuery, setCallSearchQuery] = useState<string>("");
 
   // ---- parsed line data ----
   const lineInfo = useMemo<LineInfo[]>(() => parseLines(fileText), [fileText]);
@@ -287,14 +291,25 @@ export default function App() {
     setShowRuler(false);
     setShowCallHierarchy(true);
     setShowHelper(false);
+    setShowSearch(false);
+    setSearchQuery("");
+    setCallSearchQuery("");
   }, []);
 
   // ---- keyboard / scroll effects ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedLine(null);
+      if (e.key === "Escape") {
+        setSelectedLine(null);
+        setShowSearch(false);
+      }
       if (e.key === "Alt") setAltHeld(true);
-      if (e.key === "Delete" && fileText) clearAll();
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        Boolean(target?.isContentEditable);
+      if (e.key === "Delete" && fileText && !isEditable) clearAll();
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === "Alt") setAltHeld(false);
@@ -308,9 +323,9 @@ export default function App() {
   }, [fileText, clearAll]);
 
   useEffect(() => {
-    document.body.style.overflow = selectedLine ? "hidden" : "";
+    document.body.style.overflow = selectedLine || showSearch ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
-  }, [selectedLine]);
+  }, [selectedLine, showSearch]);
 
   // ---- handlers ----
   const toggleLine = (index: number) =>
@@ -381,6 +396,18 @@ export default function App() {
         />
       )}
 
+      {showSearch && fileText && (
+        <SearchPopup
+          lineInfo={lineInfo}
+          query={searchQuery}
+          mode="all"
+          highlightedLine={highlightedLine}
+          onQueryChange={setSearchQuery}
+          onSelectLine={toggleHighlight}
+          onClose={() => setShowSearch(false)}
+        />
+      )}
+
       {showHelper && (
         <HelperPanel onClose={() => setShowHelper(false)} />
       )}
@@ -388,11 +415,13 @@ export default function App() {
       <FabGroup
         hasFile={Boolean(fileText)}
         showHelper={showHelper}
+        showSearch={showSearch}
         showRuler={showRuler}
         showDmlFilter={showDmlFilter}
         showOutline={showOutline}
         showCallHierarchy={showCallHierarchy}
         onToggleHelper={() => setShowHelper((v) => !v)}
+        onToggleSearch={() => setShowSearch((v) => !v)}
         onToggleRuler={() => setShowRuler((v) => !v)}
         onToggleDmlFilter={() => setShowDmlFilter((v) => !v)}
         onToggleOutline={() => setShowOutline((v) => !v)}
@@ -422,6 +451,8 @@ export default function App() {
           fileName={fileName}
           subroutineIndex={subroutineIndex}
           callMap={callMap}
+          searchQuery={callSearchQuery}
+          onSearchQueryChange={setCallSearchQuery}
           onToggleHighlight={toggleHighlight}
         />
       )}
