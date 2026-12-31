@@ -303,6 +303,10 @@ export default function App() {
         setSelectedLine(null);
         setShowSearch(false);
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && fileText) {
+        e.preventDefault();
+        setShowSearch(true);
+      }
       if (e.key === "Alt") setAltHeld(true);
       const target = e.target as HTMLElement | null;
       const isEditable =
