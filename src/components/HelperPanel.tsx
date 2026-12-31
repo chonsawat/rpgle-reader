@@ -16,13 +16,14 @@ export default function HelperPanel({ onClose }: HelperPanelProps) {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.9rem" }}>
             <tbody>
               {[
+                ["Ctrl + F", "Open search popup"],
                 ["Alt + Click", "Open scope-block popup"],
                 ["r / R", "Open popup on focused line"],
                 ["พ / ฑ", "Open popup (Thai keyboard)"],
                 ["Click marker dot", "Open popup on that line"],
-                ["Escape", "Close popup"],
-                ["Click overlay", "Close popup"],
-                ["Click ✕", "Close popup"],
+                ["Escape", "Close popup / search"],
+                ["Click overlay", "Close popup / search"],
+                ["Click ✕", "Close popup / search"],
                 ["Click line", "Highlight line"],
                 ["Click same line", "Remove highlight"],
               ].map(([key, desc]) => (

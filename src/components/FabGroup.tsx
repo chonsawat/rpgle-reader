@@ -3,11 +3,13 @@ import { styles } from "../styles";
 interface FabGroupProps {
   hasFile: boolean;
   showHelper: boolean;
+  showSearch: boolean;
   showRuler: boolean;
   showDmlFilter: boolean;
   showOutline: boolean;
   showCallHierarchy: boolean;
   onToggleHelper: () => void;
+  onToggleSearch: () => void;
   onToggleRuler: () => void;
   onToggleDmlFilter: () => void;
   onToggleOutline: () => void;
@@ -17,11 +19,13 @@ interface FabGroupProps {
 export default function FabGroup({
   hasFile,
   showHelper,
+  showSearch,
   showRuler,
   showDmlFilter,
   showOutline,
   showCallHierarchy,
   onToggleHelper,
+  onToggleSearch,
   onToggleRuler,
   onToggleDmlFilter,
   onToggleOutline,
@@ -38,6 +42,13 @@ export default function FabGroup({
       </button>
       {hasFile && (
         <>
+          <button
+            onClick={onToggleSearch}
+            style={{ ...styles.fabButton, ...(showSearch ? styles.fabButtonActive : {}) }}
+            title="Open search popup"
+          >
+            Search
+          </button>
           <button
             onClick={onToggleRuler}
             style={{ ...styles.fabButton, ...(showRuler ? styles.fabButtonActive : {}) }}

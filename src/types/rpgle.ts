@@ -31,3 +31,13 @@ export interface MainFlowEntry {
 export interface SelectedLine {
   index: number;
 }
+
+/** โหมดการค้นหาใน SearchPopup (พร้อมขยายเพิ่ม filter ในอนาคต) */
+export type SearchMode = "all";
+
+/** ช่วงบรรทัดที่รวม context (-2/+2) ของผลลัพธ์การค้นหาที่ซ้อนหรือติดกัน */
+export interface SearchSnippet {
+  start: number;
+  end: number;
+  matchIndices: number[];
+}
