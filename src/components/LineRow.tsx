@@ -17,7 +17,6 @@ interface LineRowProps {
   start: number;
   line: LineInfo;
   isHighlighted: boolean;
-  searchHighlight: string;
   onToggleLine: (index: number) => void;
   onToggleHighlight: (index: number) => void;
 }
@@ -28,7 +27,6 @@ const LineRow = memo(function LineRow({
   start,
   line,
   isHighlighted,
-  searchHighlight,
   onToggleLine,
   onToggleHighlight,
 }: LineRowProps) {
@@ -95,7 +93,6 @@ const LineRow = memo(function LineRow({
         text={line.text}
         marker={line.marker}
         backgroundColor={line.backgroundColor}
-        searchHighlight={searchHighlight}
       />
       <HighlightSelected visible={isHighlighted} />
     </div>

@@ -1,12 +1,20 @@
-import { useMemo } from "react";
+import { memo, useDeferredValue, useMemo, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import type { LineInfo, SearchMode, SearchSnippet } from "../types/rpgle";
-import { styles } from "../styles";
+import { ROW_HEIGHT, styles } from "../styles";
 import SubroutineBar from "./SubroutineBar";
 import MarkerDot from "./MarkerDot";
 import HighlightSelected from "./HighlightSelected";
 
 const CONTEXT_LINES = 2;
+const HEADER_ROW_HEIGHT = 26;
+const DIVIDER_ROW_HEIGHT = 17;
+
+type SearchRowItem =
+  | { kind: "divider"; key: string }
+  | { kind: "header"; key: string; label: string }
+  | { kind: "line"; key: string; lineIndex: number; isMatch: boolean };
 
 interface SearchPopupProps {
   lineInfo: LineInfo[];
@@ -28,7 +36,7 @@ function buildSearchSnippets(
   if (!trimmed) return { snippets: [], totalMatches: 0 };
 
   const matchIndices: number[] = [];
-  for (let i = 0; i < lineInfo.length; i++) {
+  for (let i = 0; i < lineInfo.length; i += 1) {
     // mode === "all" — จุดขยายสำหรับ filter ประเภทอื่นในอนาคต
     if (mode === "all" && lineInfo[i].text.includes(trimmed)) {
       matchIndices.push(i);
@@ -62,8 +70,7 @@ function getSubroutineLabel(lineInfo: LineInfo[], index: number): string {
 }
 
 /** ไฮไลต์ substring ที่ตรงกับคำค้นหาแบบไม่สนตัวพิมพ์เล็ก/ใหญ่ */
-function highlightMatches(text: string, query: string): ReactNode {
-  const needle = query.trim().toUpperCase();
+function highlightMatches(text: string, needle: string): ReactNode {
   if (!needle) return text;
 
   const upper = text.toUpperCase();
@@ -92,7 +99,7 @@ function highlightMatches(text: string, query: string): ReactNode {
   return parts;
 }
 
-export default function SearchPopup({
+const SearchPopup = memo(function SearchPopup({
   lineInfo,
   query,
   mode,
@@ -101,12 +108,64 @@ export default function SearchPopup({
   onSelectLine,
   onClose,
 }: SearchPopupProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const deferredQuery = useDeferredValue(query);
+
   const { snippets, totalMatches } = useMemo(
-    () => buildSearchSnippets(lineInfo, query, mode),
-    [lineInfo, query, mode],
+    () => buildSearchSnippets(lineInfo, deferredQuery, mode),
+    [lineInfo, deferredQuery, mode],
   );
 
-  const trimmedQuery = query.trim();
+  const { rows, maxLineLength } = useMemo(() => {
+    const list: SearchRowItem[] = [];
+    let maxLen = 0;
+
+    for (let s = 0; s < snippets.length; s += 1) {
+      const snippet = snippets[s];
+      if (s > 0) {
+        list.push({ kind: "divider", key: `div-${snippet.start}` });
+      }
+      const srLabels = Array.from(
+        new Set(snippet.matchIndices.map((idx) => getSubroutineLabel(lineInfo, idx))),
+      );
+      list.push({
+        kind: "header",
+        key: `hdr-${snippet.start}`,
+        label: srLabels.join(" / "),
+      });
+
+      const matchSet = new Set(snippet.matchIndices);
+      for (let i = snippet.start; i <= snippet.end; i += 1) {
+        const len = lineInfo[i].text.length;
+        if (len > maxLen) maxLen = len;
+        list.push({
+          kind: "line",
+          key: `ln-${snippet.start}-${i}`,
+          lineIndex: i,
+          isMatch: matchSet.has(i),
+        });
+      }
+    }
+
+    return { rows: list, maxLineLength: maxLen };
+  }, [snippets, lineInfo]);
+
+  const rowVirtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (idx) => {
+      const item = rows[idx];
+      if (item.kind === "header") return HEADER_ROW_HEIGHT;
+      if (item.kind === "divider") return DIVIDER_ROW_HEIGHT;
+      return ROW_HEIGHT;
+    },
+    overscan: 20,
+  });
+
+  const trimmedQuery = deferredQuery.trim();
+  const needle = trimmedQuery.toUpperCase();
+  const contentMinWidth = `calc(${Math.max(maxLineLength, 80)}ch + 220px)`;
+  const virtualItems = rowVirtualizer.getVirtualItems();
 
   return (
     <div style={styles.overlay} onClick={onClose}>
@@ -142,7 +201,7 @@ export default function SearchPopup({
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             placeholder="Search by name or keyword... (±2 context lines)"
-            style={styles.searchInput}
+            style={{ ...styles.searchInput, flex: 1, width: "auto" }}
             autoFocus
           />
           {query && (
@@ -157,38 +216,88 @@ export default function SearchPopup({
           )}
         </div>
 
-        <div style={styles.popupContent}>
+        <div ref={scrollRef} style={styles.popupContent}>
           {!trimmedQuery ? (
             <div style={{ color: "#57606a", fontFamily: "system-ui, -apple-system, sans-serif", fontSize: "0.9rem" }}>
               Type a name or keyword to search
             </div>
-          ) : snippets.length === 0 ? (
+          ) : rows.length === 0 ? (
             <div style={{ color: "#57606a", fontFamily: "system-ui, -apple-system, sans-serif", fontSize: "0.9rem" }}>
               No matches found for &quot;{trimmedQuery}&quot;
             </div>
           ) : (
-            snippets.map((snippet, snippetIdx) => {
-              const matchSet = new Set(snippet.matchIndices);
-              const rows: ReactNode[] = [];
+            <div
+              style={{
+                height: `${rowVirtualizer.getTotalSize()}px`,
+                minWidth: contentMinWidth,
+                width: "100%",
+                position: "relative",
+              }}
+            >
+              {virtualItems.map((virtualRow) => {
+                const item = rows[virtualRow.index];
+                if (item.kind === "divider") {
+                  return (
+                    <div
+                      key={item.key}
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        height: `${DIVIDER_ROW_HEIGHT}px`,
+                        transform: `translateY(${virtualRow.start}px)`,
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      <div style={{ ...styles.searchDivider, margin: 0, width: "100%" }} />
+                    </div>
+                  );
+                }
 
-              for (let i = snippet.start; i <= snippet.end; i++) {
+                if (item.kind === "header") {
+                  return (
+                    <div
+                      key={item.key}
+                      style={{
+                        ...styles.searchSnippetHeader,
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        width: "100%",
+                        height: `${HEADER_ROW_HEIGHT}px`,
+                        transform: `translateY(${virtualRow.start}px)`,
+                        marginBottom: 0,
+                        boxSizing: "border-box",
+                      }}
+                    >
+                      {item.label}
+                    </div>
+                  );
+                }
+
+                const i = item.lineIndex;
                 const info = lineInfo[i];
-                const isMatch = matchSet.has(i);
+                const isMatch = item.isMatch;
                 const bold: CSSProperties = { fontWeight: info.marker || isMatch ? "bold" : "normal" };
                 const rowBg = isMatch ? styles.searchMatchRow.backgroundColor : undefined;
 
-                rows.push(
+                return (
                   <div
-                    key={i}
+                    key={item.key}
                     className="popupRow"
                     style={{
                       ...styles.popupRow,
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      width: "100%",
+                      transform: `translateY(${virtualRow.start}px)`,
                       cursor: "pointer",
                       ...(rowBg ? { backgroundColor: rowBg } : {}),
                     }}
                     onClick={() => {
-                      const el = document.querySelector(`[data-line-index="${i}"]`);
-                      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
                       onSelectLine(i);
                       onClose();
                     }}
@@ -219,28 +328,18 @@ export default function SearchPopup({
                         marginRight: "0.5rem",
                       }}
                     >
-                      {isMatch ? highlightMatches(info.text, query) : info.text}
+                      {isMatch ? highlightMatches(info.text, needle) : info.text}
                     </pre>
                     <HighlightSelected visible={highlightedLine === i} />
-                  </div>,
+                  </div>
                 );
-              }
-
-              const srLabels = Array.from(
-                new Set(snippet.matchIndices.map((idx) => getSubroutineLabel(lineInfo, idx))),
-              );
-
-              return (
-                <div key={snippet.start}>
-                  {snippetIdx > 0 && <div style={styles.searchDivider} />}
-                  <div style={styles.searchSnippetHeader}>{srLabels.join(" / ")}</div>
-                  {rows}
-                </div>
-              );
-            })
+              })}
+            </div>
           )}
         </div>
       </div>
     </div>
   );
-}
+});
+
+export default SearchPopup;

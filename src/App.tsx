@@ -7,12 +7,14 @@ import type {
   ParseWorkerRequest,
   ParseWorkerResponse,
   PopupLine,
+  SearchMode,
   SelectedLine,
 } from "./types/rpgle";
 import FileUpload from "./components/FileUpload";
 import FileViewer from "./components/FileViewer";
 import type { FileViewerHandle } from "./components/FileViewer";
 import ScopePopup from "./components/ScopePopup";
+import SearchPopup from "./components/SearchPopup";
 import HelperPanel from "./components/HelperPanel";
 import FabGroup from "./components/FabGroup";
 import OutlinePanel from "./components/OutlinePanel";
@@ -34,6 +36,12 @@ const EMPTY_POPUP: PopupData = {
   maxLineLength: 0,
 };
 
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+}
+
 // ---------------------------------------------------------------------------
 // App
 // ---------------------------------------------------------------------------
@@ -51,6 +59,8 @@ export default function App() {
   const [showCallHierarchy, setShowCallHierarchy] = useState<boolean>(true);
   const [showHelper, setShowHelper] = useState<boolean>(false);
   const [showSearch, setShowSearch] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [searchMode] = useState<SearchMode>("all");
 
   const viewerRef = useRef<FileViewerHandle>(null);
   const workerRef = useRef<Worker | null>(null);
@@ -140,6 +150,7 @@ export default function App() {
     setShowCallHierarchy(true);
     setShowHelper(false);
     setShowSearch(false);
+    setSearchQuery("");
   }, []);
 
   // ---- keyboard / scroll effects ----
@@ -153,7 +164,7 @@ export default function App() {
         return;
       }
       if (e.key === "Escape") {
-        // Priority: ScopePopup → Search bar → HelperPanel
+        // Priority: ScopePopup → SearchPopup → HelperPanel
         if (selectedLine) {
           setSelectedLine(null);
         } else if (showSearch) {
@@ -166,7 +177,7 @@ export default function App() {
       if (e.key === "Alt") {
         viewerRef.current?.setAltHeldAttr(true);
       }
-      if (e.key === "Delete" && hasFile && !showSearch) {
+      if (e.key === "Delete" && hasFile && !isEditableTarget(e.target)) {
         clearAll();
       }
     };
@@ -189,9 +200,9 @@ export default function App() {
   }, [hasFile, selectedLine, showSearch, showHelper, clearAll]);
 
   useEffect(() => {
-    document.body.style.overflow = selectedLine || showHelper ? "hidden" : "";
+    document.body.style.overflow = selectedLine || showSearch || showHelper ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
-  }, [selectedLine, showHelper]);
+  }, [selectedLine, showSearch, showHelper]);
 
   // ---- stable handlers ----
   const toggleLine = useCallback(
@@ -276,13 +287,10 @@ export default function App() {
             maxLineLength={parsed.maxLineLength}
             highlightedLine={highlightedLine}
             showRuler={showRuler}
-            showSearch={showSearch}
             onOpenSearch={openSearch}
-            onCloseSearch={closeSearch}
             onClear={clearAll}
             onToggleLine={toggleLine}
             onToggleHighlight={toggleHighlight}
-            onJumpToLine={jumpToLine}
           />
         )}
       </main>
@@ -294,6 +302,18 @@ export default function App() {
           maxLineLength={popupMaxLineLength}
           highlightedLine={highlightedLine}
           onClose={closePopup}
+        />
+      )}
+
+      {showSearch && hasFile && parsed && (
+        <SearchPopup
+          lineInfo={parsed.lineInfo}
+          query={searchQuery}
+          mode={searchMode}
+          highlightedLine={highlightedLine}
+          onQueryChange={setSearchQuery}
+          onSelectLine={jumpToLine}
+          onClose={closeSearch}
         />
       )}
 
