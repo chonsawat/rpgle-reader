@@ -35,14 +35,14 @@ No test framework is configured.
   - Local types: `OperatorKind`, `PopupRange`
   - Top-level helpers: `randomHslColor`, `scopeBackground`, `opIs`, `classifyOperator`, `parseLines`, `getPopupRange`
   - Key memos in `App`: `lineInfo`, `subroutineIndex`, `dmlLines`, `callMap`, `mainFlow`
-- `src/types/rpgle.ts` — shared TypeScript interfaces and types: `LineInfo`, `IndexedLineInfo`, `PopupLine`, `CallMap`, `MainFlowEntry`, `SelectedLine`.
+- `src/types/rpgle.ts` — shared TypeScript interfaces and types: `LineInfo`, `IndexedLineInfo`, `PopupLine`, `CallMap`, `MainFlowEntry`, `SelectedLine`, `SearchMode`, `SearchSnippet`.
 - `src/styles.ts` — exports `MARKER_COLOR` (`"#db2373"`) and the shared inline `styles` object typed with `satisfies Record<string, CSSProperties>` (no CSS modules/Tailwind).
 - `src/utils/rpgle.ts` — ES module exporting only `safeSubstrRune(s: string, start: number, length: number): string`.
 - `src/App.css` — className/attribute rules only: `[tabindex="0"]:focus`, `.line-row:hover`, `.popupRow:hover`, `.markerDot:hover`. (No CSS rule exists for `.subroutineMarker`.)
 - `src/components/` — modular React components:
   - Row sub-components: `SubroutineBar.tsx`, `MarkerDot.tsx`, `HighlightSelected.tsx`, `LineContent.tsx`
   - Upload & main viewer: `FileUpload.tsx`, `FileViewer.tsx`
-  - Modals & controls: `ScopePopup.tsx`, `HelperPanel.tsx`, `FabGroup.tsx`
+  - Modals & controls: `ScopePopup.tsx`, `SearchPopup.tsx`, `HelperPanel.tsx`, `FabGroup.tsx`
   - Side panels: `OutlinePanel.tsx`, `DmlPanel.tsx`, `CallHierarchyPanel.tsx`
 - `testing/` — sample RPGLE fixtures: `LNPOST01.rpgle`, `LNPOST01_BUG.rpgle`.
 - `Plans/` — planning and audit notes (`bug-report.md`, `todo.txt`).
@@ -78,7 +78,7 @@ No test framework is configured.
 - `clearAll()` (memoized via `useCallback`) resets:
   - `fileText` → `""`, `fileName` → `""`, `error` → `""`
   - `selectedLine` → `null`, `highlightedLine` → `null`
-  - `showOutline` → `true`, `showDmlFilter` → `true`, `showRuler` → `false`, `showCallHierarchy` → `true`, `showHelper` → `false`
+  - `showOutline` → `true`, `showDmlFilter` → `true`, `showRuler` → `false`, `showCallHierarchy` → `true`, `showHelper` → `false`, `showSearch` → `false`, `searchQuery` → `""`, `callSearchQuery` → `""`
 
 ### Line parsing (`parseLines` / `lineInfo` memo)
 Each line (split on `"\n"`) is uppercased and processed in document order with running `scope` (starts at `0`) and subroutine tracking state. Every line produces a `LineInfo`:
@@ -152,7 +152,7 @@ return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
   - Popup rows also render `<HighlightSelected visible={highlightedLine === line.index} />`.
 
 ### Clear button and Delete shortcut
-Single click (`onClick`) on the Clear button, or pressing `Delete` while `fileText` is non-empty, invokes `clearAll()` (see [File upload and `clearAll()`](#file-upload-and-clearall)).
+Single click (`onClick`) on the Clear button, or pressing `Delete` while `fileText` is non-empty (and focus is not inside an `<input>`, `<textarea>`, or `contentEditable` element), invokes `clearAll()` (see [File upload and `clearAll()`](#file-upload-and-clearall)).
 
 ### FAB group (`FabGroup`)
 Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always visible; the remaining buttons render only when `hasFile` (`Boolean(fileText)`) is true. Active buttons apply `styles.fabButtonActive`.
@@ -160,10 +160,22 @@ Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always 
 | Button | State toggled | Default |
 |---|---|---|
 | Help | `showHelper` | `false` |
+| Search | `showSearch` | `false` |
 | Ruler | `showRuler` | `false` |
 | DML | `showDmlFilter` | `true` |
 | Outline | `showOutline` | `true` |
 | Calls | `showCallHierarchy` | `true` |
+
+### Search popup (`SearchPopup`)
+- Controlled by `showSearch`, `searchQuery`, and `mode: SearchMode` (`"all"`, extensible for future filter modes).
+- **Open triggers:** `Search` button in `FabGroup` (when a file is loaded), or `Ctrl+F` / `Cmd+F` (calls `e.preventDefault()` when `fileText` is non-empty).
+- **Close triggers:** pressing **Escape** (closes both `selectedLine` and `showSearch`), clicking the overlay, or clicking `✕`. Preserves the last `searchQuery` across open/close; resets on `clearAll()`.
+- Background scroll is locked (`document.body.style.overflow = "hidden"`) while `selectedLine || showSearch` is active.
+- **Matching & context:** case-insensitive substring search against `lineInfo[i].text`. Each match includes `-2` to `+2` surrounding lines (clamped to file bounds); overlapping or adjacent ranges (`start <= prev.end + 1`) merge into a single contiguous `SearchSnippet`.
+- **Snippet header:** displays the subroutine name resolved by `getSubroutineLabel(lineInfo, index)` (`"Main"` outside subroutines; handles `ENDSR` via `lineInfo[index - 1].subRoutineName`). Merged snippets spanning multiple subroutines join unique labels with `" / "`.
+- **Row display:** `#0001` 1-based line number, `SubroutineBar`, `MarkerDot`, `DBGxxx` badge, and line text with matched substrings wrapped in `<mark>` and matching rows tinted. Merged snippets are separated by a divider.
+- **Click behavior:** smoothly scrolls to `[data-line-index]` (`block: "center"`), calls `onSelectLine` (`toggleHighlight`), and closes the popup.
+- **Empty states:** `"Type a name or keyword to search"` and `"No matches found for \"...\""`.
 
 ### Ruler
 - Controlled by `showRuler` state; rendered inside `FileViewer` only for the currently highlighted line (`highlightedLine === index`).
@@ -199,7 +211,8 @@ Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always 
 
 ### Call Hierarchy panel (`CallHierarchyPanel`)
 - Controlled by `showCallHierarchy` state; fixed top-left (`top: "2.5rem"`, `left: "1.5rem"`) when a file is loaded, with sticky headers and a scrollable body.
-- Header: `"Call Hierarchy (Subroutine)"`, followed by a second dark sub-header displaying `fileName` (`backgroundColor: "#111"`, `color: "#cccccc"`).
+- Header: `"Call Hierarchy (Subroutine)"`, followed by a second dark sub-header displaying `fileName` (`backgroundColor: "#111"`, `color: "#cccccc"`), and a sticky search bar (`callSearchQuery`, reset on `clearAll()`).
+- Search bar filtering: case-insensitive substring match against both parent subroutine names and direct callees (if the parent name matches, all its callees remain visible; if only callee(s) match, only the matching callee(s) are shown). Shows `"No matching subroutines"` when nothing matches.
 - Populated by `subroutineIndex` and `callMap` memo:
   - `callMap` is initialized with every `subRoutineName` in `subroutineIndex` mapped to `[]`.
   - For every line inside a named subroutine (`info.subRoutineName`) whose `operator` matches `/^EXSR/`, the callee is extracted via `safeSubstrRune(info.text, 35, 10).trim()` (columns 36–45) and appended if non-empty and not already present.
@@ -214,13 +227,14 @@ Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always 
 
 | Key | Action |
 |---|---|
+| Ctrl + F | Open search popup |
 | Alt + Click | Open scope-block popup |
 | r / R | Open popup on focused line |
 | พ / ฑ | Open popup (Thai keyboard) |
 | Click marker dot | Open popup on that line |
-| Escape | Close popup |
-| Click overlay | Close popup |
-| Click ✕ | Close popup |
+| Escape | Close popup / search |
+| Click overlay | Close popup / search |
+| Click ✕ | Close popup / search |
 | Click line | Highlight line |
 | Click same line | Remove highlight |
 
