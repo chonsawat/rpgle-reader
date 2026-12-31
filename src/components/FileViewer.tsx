@@ -65,7 +65,7 @@ export default function FileViewer({
                   !e.metaKey) { onToggleHighlight(index); }
               }}
               onKeyDown={(e) => { if (POPUP_KEYS.has(e.key)) onToggleLine(index); }}
-              title="Click to highlight · Alt+Click (or press r) to open scope block"
+              title={`Line ${index + 1}`}
               className="line-row"
               style={{
                 ...styles.lineRow,

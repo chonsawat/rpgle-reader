@@ -19,6 +19,11 @@ export default function OutlinePanel({
   subroutineIndex,
   onToggleHighlight,
 }: OutlinePanelProps) {
+  // mainFlow แสดงเฉพาะ calleeName ที่ไม่ซ้ำกัน (เก็บรายการแรก ตัวซ้ำถูกละทิ้ง)
+  const uniqueMainFlow = mainFlow.filter(
+    (entry, idx) => mainFlow.findIndex((e) => e.calleeName === entry.calleeName) === idx,
+  );
+
   // ตรวจว่า srName อยู่ใน subtree ของ rootSr ใน callMap หรือไม่ (cycle-safe)
   const srIsDescendant = (target: string, rootSr: string, visited: Set<string> = new Set()): boolean => {
     if (visited.has(rootSr)) return false;
@@ -75,10 +80,10 @@ export default function OutlinePanel({
     if (info.subRoutineName !== "") {
       activeSr = info.subRoutineName;
     } else {
-      // Main scope — หา mainFlow entry ที่ lineIndex ≤ highlightedLine ที่ใกล้ที่สุด
+      // Main scope — หา uniqueMainFlow entry ที่ lineIndex ≤ highlightedLine ที่ใกล้ที่สุด
       let best = -1;
-      mainFlow.forEach((entry, i) => {
-        if (entry.lineIndex <= highlightedLine && entry.lineIndex > (best === -1 ? -1 : mainFlow[best].lineIndex)) {
+      uniqueMainFlow.forEach((entry, i) => {
+        if (entry.lineIndex <= highlightedLine && entry.lineIndex > (best === -1 ? -1 : uniqueMainFlow[best].lineIndex)) {
           best = i;
         }
       });
@@ -103,22 +108,24 @@ export default function OutlinePanel({
     return dfs(rootSr, [rootSr]) ?? [];
   };
 
+  const activeMainCallee = activeMainIdx !== null ? uniqueMainFlow[activeMainIdx].calleeName : null;
+
   return (
     <div style={{ ...styles.outlinePanel, top: "2.5rem", right: "1.5rem" }}>
       <div style={styles.outlinePanelHeader}>Main Flow</div>
       {highlightedLine === null ? (
         <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
-          Click a line to trace flow
+          Click a line to trace flow naja
         </div>
-      ) : mainFlow.length === 0 ? (
+      ) : uniqueMainFlow.length === 0 ? (
         <div style={{ padding: "0.5rem 0.75rem", color: "#57606a", fontSize: "0.85rem" }}>
           No EXSR calls in Main scope
         </div>
       ) : (
-        mainFlow.map(({ lineIndex, calleeName }, idx) => {
+        uniqueMainFlow.map(({ lineIndex, calleeName }, idx) => {
           const topOnPath = activeSr !== null
             ? calleeName === activeSr || srIsDescendant(activeSr, calleeName)
-            : activeMainIdx === idx;
+            : activeMainCallee === calleeName;
           const activePath = topOnPath ? buildActivePath(calleeName) : [];
           const topStyle = topOnPath
             ? { ...styles.outlineItem, fontWeight: "700", color: MARKER_COLOR, borderLeft: `3px solid ${MARKER_COLOR}` }
