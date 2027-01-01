@@ -7,34 +7,46 @@ This PWA was written in `Reactjs` + `Vite` so build by
 4. Install the web into app (PWA) - now you can use offline
 
 ## Example
-Upload file as local (not send data to any external server)
-![](./README/README-1797712456265.webp)
+Upload file
 
-Menu to toggle tool
-![](./README/README-1797712553524.webp)
+![alt text](./README/image-1.png)
 
-Main Reading RPGLE Source Code
-![](./README/README-1797712826435.webp)
+---
+All Subroutine name, Main subroutine flow, and Database Migration List
 
-Click at marker to popup at front of `DBGxxx` to popup the marker line scope
-![](./README/README-1797712941843.webp)
+![w:900](./README/image-2.png)
 
-![](./README/README-1797712969805.webp)
+---
+Top left Panel: List of subroutine and callee subroutine
 
-Helper (by Help button at bottom left)
-![](README-1797713139008.webp)
+![alt text](README/image-3.png)
 
-Tool: Subroutine listing
-- [ ] Show the list of all `BEGSR` in source
+---
+Top Right Panel: Subroutine called follow main scope call (by selected line)
 
-![](./README/README-1797713184696.webp)
+![alt text](README/image-4.png)
 
-Tool: `WRITE`, `UPDATE`, `DELETE` listing
-- [ ] Show where `WRITE`, `UPDATE`, `DELETE` operation was using in source
+---
+Bottom Right Panel: show where `WRITE`, `UPDATE`, and `DELETE` in uploaded file.
 
-![](./README/README-1797713465122.webp)
+![alt text](README/image-5.png)
 
-Tool: Call Hierarchy (Subroutine)
-- [ ] Show subroutine which called in subroutine
+---
+Search Popup (`CTRL + F`)
+Find and show the matched line in which subroutine.
+- Click to jump to that line
 
-![](./README/README-1797713587170.webp)
+![alt text](README/image-6.png)
+
+---
+Scope Popup (`Alt + Click` or Pink dot in front of line)
+- Pink dot will appear only the focus scope (`IF` `ELSE` `END`)
+- You can jump to selected line by press `S` key.
+
+![alt text](README/image-7.png)
+
+---
+Others 
+- Color the subroutine scope at the front of line
+- Panel can hidden by bottom left
+- Press `H` to open hotkeys panel
