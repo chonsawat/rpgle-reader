@@ -1,5 +1,6 @@
 import { memo, useDeferredValue, useMemo, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { LineInfo, SearchMode, SearchSnippet } from "../types/rpgle";
 import { ROW_HEIGHT, styles } from "../styles";
@@ -120,7 +121,10 @@ const SearchPopup = memo(function SearchPopup({
   onClose,
 }: SearchPopupProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const deferredQuery = useDeferredValue(query);
+
+  useHotkey("Escape", onClose, { target: popupRef });
 
   const { snippets, totalMatches } = useMemo(
     () => buildSearchSnippets(lineInfo, deferredQuery, mode),
@@ -181,6 +185,7 @@ const SearchPopup = memo(function SearchPopup({
   return (
     <div style={styles.overlay} onClick={onClose}>
       <div
+        ref={popupRef}
         style={styles.popup}
         role="dialog"
         aria-modal="true"

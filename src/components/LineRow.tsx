@@ -1,5 +1,6 @@
-import { memo, useCallback } from "react";
-import type { KeyboardEvent, MouseEvent } from "react";
+import { memo, useCallback, useRef } from "react";
+import type { MouseEvent } from "react";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import { ROW_HEIGHT, styles } from "../styles";
 import type { LineInfo } from "../types/rpgle";
 import SubroutineBar from "./SubroutineBar";
@@ -7,8 +8,11 @@ import MarkerDot from "./MarkerDot";
 import LineContent from "./LineContent";
 import HighlightSelected from "./HighlightSelected";
 
-// Thai keyboard equivalents of "r"/"R" that trigger the scope-block popup
-const POPUP_KEYS = new Set(["r", "R", "พ", "ฑ"]);
+// r / R (รวม Shift) สำหรับเปิด scope-block popup
+const POPUP_HOTKEY = {
+  default: "R",
+  alternates: ["Shift+R"],
+} as const;
 
 const MARKER_DOT_STYLE = { marginLeft: "1rem" } as const;
 
@@ -48,14 +52,16 @@ const LineRow = memo(function LineRow({
     [index, onToggleLine, onToggleHighlight]
   );
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>) => {
-      if (POPUP_KEYS.has(e.key)) {
-        onToggleLine(index);
-      }
-    },
-    [index, onToggleLine]
-  );
+  const rowRef = useRef<HTMLDivElement>(null);
+  const handlePopupHotkey = useCallback(() => {
+    onToggleLine(index);
+  }, [index, onToggleLine]);
+
+  useHotkey(POPUP_HOTKEY, handlePopupHotkey, {
+    target: rowRef,
+    preventDefault: false,
+    stopPropagation: false,
+  });
 
   const handleMarkerClick = useCallback(
     (e: MouseEvent<HTMLDivElement>) => {
@@ -67,10 +73,10 @@ const LineRow = memo(function LineRow({
 
   return (
     <div
+      ref={rowRef}
       data-line-index={index}
       tabIndex={0}
       onClick={handleClick}
-      onKeyDown={handleKeyDown}
       title={`Line ${index + 1}`}
       className="line-row"
       style={{
