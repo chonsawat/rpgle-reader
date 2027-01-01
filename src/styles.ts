@@ -197,7 +197,7 @@ export const styles = {
     outline: "none",
   },
   searchMatchRow: {
-    backgroundColor: "rgba(255, 235, 59, 0.22)",
+    backgroundColor: "rgba(255, 235, 59, 0.1)",
   },
   searchLineNum: {
     fontFamily: "courier new",

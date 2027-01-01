@@ -1,4 +1,4 @@
-import { memo, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { PopupLine } from "../types/rpgle";
 import { MARKER_COLOR, ROW_HEIGHT, styles } from "../styles";
@@ -30,6 +30,20 @@ const ScopePopup = memo(function ScopePopup({
     estimateSize: () => ROW_HEIGHT,
     overscan: 20,
   });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "s" || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (highlightedLine === null) return;
+      const targetIndex = popupLines.findIndex((line) => line.index === highlightedLine);
+      if (targetIndex >= 0) {
+        e.preventDefault();
+        rowVirtualizer.scrollToIndex(targetIndex, { align: "center" });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [highlightedLine, popupLines, rowVirtualizer]);
 
   const contentMinWidth = `calc(${Math.max(maxLineLength, 80)}ch + 160px)`;
   const virtualItems = rowVirtualizer.getVirtualItems();

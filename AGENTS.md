@@ -43,7 +43,7 @@ No test framework is configured.
 - `src/utils/parser.ts` — single-pass RPGLE parser and popup block range resolver:
   - Exports: `PopupRange`, `parseRpgle(fileText: string): ParsedFileData`, `getPopupRange(lineInfo, clickedIndex)`
   - Local types/constants: `OperatorKind`, `DML_REGEX`, `EXSR_REGEX`
-  - Local helpers: `randomHslColor`, `scopeBackground`, `opIs`, `classifyOperator`
+  - Local helpers: `randomHslColor`, `scopeBackground`, `isDarkColor`, `opIs`, `classifyOperator`
 - `src/workers/parseWorker.ts` — module Web Worker that receives `ParseWorkerRequest` (`{ jobId, file }`), reads `await file.text()`, runs `parseRpgle(text)`, and posts `ParseWorkerResponse`.
 - `src/types/rpgle.ts` — shared TypeScript interfaces and types: `LineInfo`, `IndexedLineInfo`, `DmlLineEntry`, `PopupLine`, `CallMap`, `SubroutineLineMap`, `MainFlowEntry`, `SelectedLine`, `SearchMode`, `SearchSnippet`, `ParsedFileData`, `ParseWorkerRequest`, `ParseWorkerResponse`.
 - `src/styles.ts` — exports `MARKER_COLOR` (`"#db2373"`), `ROW_HEIGHT` (`27`), and the shared inline `styles` object typed with `satisfies Record<string, CSSProperties>` (no CSS modules/Tailwind).
@@ -135,8 +135,10 @@ Keywords are matched by prefix using `opIs(operator, ...keywords)`:
 if (colorScope === 0) return "";
 const grey = 255 - ((colorScope % 17) + 1) * 15;
 const blue = 250 - Math.floor(colorScope / 17) * 50;
-return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
+return `rgba(${grey}, ${grey}, ${blue}, 1)`;
 ```
+
+- `isDarkColor(grey, blue)` is exported from `src/utils/parser.ts`, computes perceived brightness `(grey * 886 + blue * 114) / 1000`, and returns `true` when `< 170`. `LineContent` and `SearchPopup` use it (parsing the RGB values from `backgroundColor`) to switch text color to `#ffffffc9` on dark scope backgrounds.
 
 ### Subroutine tracking
 - **BEGSR:** `parseRpgle` matches via prefix `opIs(operator, "BEGSR")`, sets `subRoutineName` to `safeSubstrRune(text, 11, 10).trim()` (columns 12–21), and assigns a random color via `randomHslColor()` (`hsl(${h}, 70%, 45%)`).
@@ -148,7 +150,7 @@ return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
 - **`LineRow` (memoized):** absolutely positioned virtual row (`height: ROW_HEIGHT` / `27px`, `transform: translateY(${start}px)`) with `data-line-index={index}`, `tabIndex={0}`, and hover `title` (`Line ${index + 1}`).
 - **`SubroutineBar` (left):** 5px-wide × `ROW_HEIGHT`-tall (`27px`) vertical bar (`borderRadius: "0px"`) in the subroutine's HSL color; transparent placeholder (`borderRadius: "50%"`) outside subroutines.
 - **`MarkerDot` (left of DBG label):** 10px × 10px circular dot (`borderRadius: "50%"`) in `MARKER_COLOR` (`"#db2373"`) when `visible` is true; transparent otherwise. In the main list, clicking a visible dot (`marker === true`) calls `e.stopPropagation()` and `onToggleLine(index)`. Note: `.markerDot:hover` in `src/App.css` applies `cursor: pointer; background-color: #ffcde3 !important` on hover even for non-marker placeholders.
-- **`LineContent`:** renders `DBG` + 3-digit zero-padded `colorScope` (e.g. `DBG001`) in a `<pre>` and the line `text` in a second `<pre>`, both bold when `marker === true` and shaded with `backgroundColor`.
+- **`LineContent`:** renders `DBG` + 3-digit zero-padded `colorScope` (e.g. `DBG001`) in a `<pre>` and the line `text` in a second `<pre>`, both bold when `marker === true` and shaded with `backgroundColor`. Accepts an optional `pre` style override (used by `ScopePopup` with `styles.popupPre`; defaults to `styles.textArea`). When `backgroundColor` is set, both `<pre>`s also get `outline: 0.01rem solid ${backgroundColor}` and `mixBlendMode: "multiply"`; if `isDarkColor` reports the background is dark, both `<pre>`s get `color: "#ffffffc9"`. The DBG badge uses `padding: 6px 6px 4px 4px`, while the text `<pre>` uses `flex: 1`, `marginLeft: "1rem"`, `marginRight: "0.5rem"`, and no vertical padding.
 - **`HighlightSelected` (right):** 5px-wide × `ROW_HEIGHT`-tall (`27px`) vertical bar (`marginLeft: "auto"`, `marginRight: "0.25rem"`) in `MARKER_COLOR` when `visible` is true (transparent placeholder otherwise). Rendered in main list, `ScopePopup`, and `SearchPopup` rows.
 
 ### Line highlight and Alt cursor
@@ -173,6 +175,7 @@ return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
   - Header: `DBG{pad3(popupBase)} or higher · {N} line(s) | {popupSubRoutine || "Main"}`.
   - Marker dots inside the popup are shown in `MARKER_COLOR` only when `line.colorScope === clicked.colorScope`; other marker dots are transparent.
   - Popup rows also render `<HighlightSelected visible={highlightedLine === line.index} />`.
+  - Pressing `s` / `S` while the popup is open scrolls the popup to the line matching `highlightedLine` (`rowVirtualizer.scrollToIndex(..., { align: "center" })`); ignored when `highlightedLine` is `null`, not present in the popup, or Ctrl/Cmd/Alt is held.
 
 ### Clear button and Delete shortcut
 Single click (`onClick`) on the Clear button in `FileViewer`'s header, or pressing `Delete` while `hasFile` is true (and focus is not inside an `<input>`, `<textarea>`, or `contentEditable` element), invokes `clearAll()` (see [File upload and `clearAll()`](#file-upload-and-clearall)).
@@ -197,7 +200,8 @@ Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always 
 - **Popup header:** shows `Search`, plus `· {totalMatches} match(es) in {snippets.length} snippet(s)` when query is non-empty.
 - **Virtualized rows (`SearchRowItem`):** flattens snippets into `divider` (`17px`), `header` (`26px`), and `line` (`ROW_HEIGHT` / `27px`) items rendered with `useVirtualizer` (`overscan: 20`).
 - **Snippet header:** displays the subroutine name resolved by `getSubroutineLabel(lineInfo, index)` (`"Main"` outside subroutines; handles `ENDSR` via `lineInfo[index - 1].subRoutineName`). Merged snippets spanning multiple subroutines join unique labels with `" / "`.
-- **Row display:** `#0001` 1-based line number, `SubroutineBar`, `MarkerDot`, `DBGxxx` badge, and line text with matched substrings wrapped in `<mark>` and matching rows tinted. Merged snippets are separated by a divider.
+- **Row display:** `#0001` 1-based line number, `SubroutineBar`, `MarkerDot`, `DBGxxx` badge, and line text with matched substrings wrapped in `<mark>` and matching rows tinted (`styles.searchMatchRow` ≈ `rgba(255, 235, 59, 0.1)` plus a `2px solid` outline in the same color with `mixBlendMode: "multiply"`). Local helper `getTextColor(backgroundColor)` parses RGB values and calls `isDarkColor`; the DBG badge and non-match context lines get `#ffffffc9` text when their `info.backgroundColor` is dark, while match text stays dark against the light highlight. Merged snippets are separated by a divider.
+- **Snippet header style:** `styles.searchSnippetHeader` uses flex alignment, `gap: "0.5rem"`, light grey background (`#f6f8fa`), `borderRadius: "4px"`, a `3px solid MARKER_COLOR` left border, `0.8rem` font size, weight `600`, and color `#24292f` (restored from commit `d665db8`).
 - **Click behavior:** calls `onSelectLine(i)` (`jumpToLine`, which sets `highlightedLine` to `i` and scrolls via virtualizer with `align: "center"`) and closes the popup.
 - **Empty states:** `"Type a name or keyword to search"` and `"No matches found for \"...\""`.
 
