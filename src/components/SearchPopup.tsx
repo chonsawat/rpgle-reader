@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { LineInfo, SearchMode, SearchSnippet } from "../types/rpgle";
 import { ROW_HEIGHT, styles } from "../styles";
+import { isDarkColor } from "../utils/parser";
 import SubroutineBar from "./SubroutineBar";
 import MarkerDot from "./MarkerDot";
 import HighlightSelected from "./HighlightSelected";
@@ -67,6 +68,16 @@ function getSubroutineLabel(lineInfo: LineInfo[], index: number): string {
     return lineInfo[index - 1].subRoutineName;
   }
   return "Main";
+}
+
+/** เลือกสีตัวอักษรให้ตัดกับสีพื้นหลัง (พื้นหลังมืด → ตัวอักษรสีขาว) */
+function getTextColor(backgroundColor: string): CSSProperties {
+  if (!backgroundColor) return {};
+  const rgbMatch = backgroundColor.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgbMatch && isDarkColor(Number(rgbMatch[1]), Number(rgbMatch[3]))) {
+    return { color: "#ffffffc9" };
+  }
+  return {};
 }
 
 /** ไฮไลต์ substring ที่ตรงกับคำค้นหาแบบไม่สนตัวพิมพ์เล็ก/ใหญ่ */
@@ -282,6 +293,8 @@ const SearchPopup = memo(function SearchPopup({
                 const isMatch = item.isMatch;
                 const bold: CSSProperties = { fontWeight: info.marker || isMatch ? "bold" : "normal" };
                 const rowBg = isMatch ? styles.searchMatchRow.backgroundColor : undefined;
+                const dbgTextColor = getTextColor(info.backgroundColor);
+                const codeTextColor = isMatch ? {} : dbgTextColor;
 
                 let shadowColor = {}
                 if (rowBg) {
@@ -318,6 +331,7 @@ const SearchPopup = memo(function SearchPopup({
                       style={{
                         ...styles.popupPre,
                         ...bold,
+                        ...dbgTextColor,
                         padding: "2px 4px",
                         borderRadius: "6px",
                         backgroundColor: info.backgroundColor,
@@ -329,6 +343,8 @@ const SearchPopup = memo(function SearchPopup({
                       style={{
                         ...styles.popupPre,
                         ...bold,
+                        ...codeTextColor,
+                        ...(isMatch ? "" : dbgTextColor),
                         flex: 1,
                         backgroundColor: isMatch ? "transparent" : info.backgroundColor,
                         paddingLeft: "0.5rem",
@@ -347,7 +363,7 @@ const SearchPopup = memo(function SearchPopup({
           )}
         </div>
       </div>
-    </div>
+    </div >
   );
 });
 
