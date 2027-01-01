@@ -15,3 +15,12 @@
     cursor: pointer;
     background-color: #ffcde3 !important;
 }
+
+.uploadButton:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
+
+.uploadButton:active {
+    transform: translateY(0);
+}

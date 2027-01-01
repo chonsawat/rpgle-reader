@@ -50,7 +50,7 @@ No test framework is configured.
 - `src/types/rpgle.ts` — shared TypeScript interfaces and types: `LineInfo`, `IndexedLineInfo`, `DmlLineEntry`, `PopupLine`, `CallMap`, `SubroutineLineMap`, `MainFlowEntry`, `SelectedLine`, `SearchMode`, `SearchSnippet`, `ParsedFileData`, `ParseWorkerRequest`, `ParseWorkerResponse`.
 - `src/styles.ts` — exports `MARKER_COLOR` (`"#db2373"`), `ROW_HEIGHT` (`27`), and the shared inline `styles` object typed with `satisfies Record<string, CSSProperties>` (no CSS modules/Tailwind).
 - `src/utils/rpgle.ts` — ES module exporting `safeSubstrRune(s: string, start: number, length: number): string` (with an internal ASCII fast path).
-- `src/App.css` — className/attribute rules only: `[tabindex="0"]:focus`, `.line-row:hover`, `.popupRow:hover`, `.markerDot:hover`. (No CSS rule exists for `.subroutineMarker` or `[data-alt-held="true"]`.)
+- `src/App.css` — className/attribute rules only: `[tabindex="0"]:focus`, `.line-row:hover`, `.popupRow:hover`, `.markerDot:hover`, `.uploadButton:hover`, `.uploadButton:active`. (No CSS rule exists for `.subroutineMarker` or `[data-alt-held="true"]`.)
 - `src/components/` — modular React components:
   - Row sub-components: `LineRow.tsx`, `SubroutineBar.tsx`, `MarkerDot.tsx`, `HighlightSelected.tsx`, `LineContent.tsx`
   - Upload & main viewer: `FileUpload.tsx`, `FileViewer.tsx`
@@ -89,6 +89,11 @@ No test framework is configured.
 - JSDoc comments in Thai (project convention — do not translate them).
 
 ## Business Rules
+
+### Homepage
+- Rendered when no file is loaded and not parsing (`!hasFile && !isParsing`).
+- Hero `<header>` uses the dark navy-to-blue gradient (`styles.header`) with the badge `"RPGLE · Fixed-Format Source Reader"`, heading `"RPGLE Traditional Form Viewer"` (`styles.title`), and subtitle about exploring scopes/subroutines/call flow locally in the browser (`styles.subtitle`).
+- `FileUpload` renders the upload card with an icon, `"Choose File"` button, and supported extensions hint (`.rpgle`, `.sqlrpgle`, `.txt`, `.md`, `.json`, `.csv`, `.log`). `.uploadButton` has hover/active feedback via `src/App.css`.
 
 ### File upload and `clearAll()`
 - Accepted extensions: `.txt`, `.md`, `.json`, `.csv`, `.log`, `.rpgle`, `.sqlrpgle` (case-insensitive regex `/(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i`).

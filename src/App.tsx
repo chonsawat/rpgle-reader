@@ -259,8 +259,12 @@ export default function App() {
     <div style={styles.container}>
       {!hasFile && !isParsing && (
         <header style={styles.header}>
-          <h1 style={styles.title}>React File Text Viewer</h1>
-          <p style={styles.subtitle}>Upload any plain text file to view its contents instantly.</p>
+          <div style={styles.heroBadge}>RPGLE · Fixed-Format Source Reader</div>
+          <h1 style={styles.title}>RPGLE Traditional Form Viewer</h1>
+          <p style={styles.subtitle}>
+            Upload an RPGLE or text file to explore scopes, subroutines, and call flow
+            {" "}— all locally in your browser.
+          </p>
         </header>
       )}
 
