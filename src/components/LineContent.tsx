@@ -20,12 +20,21 @@ const LineContent = memo(function LineContent({
 }: LineContentProps) {
   const bold: CSSProperties = { fontWeight: marker ? "bold" : "normal" };
   const preStyle = pre || styles.textArea;
+  let shadowColor = {}
+  if (backgroundColor) {
+    shadowColor = {
+      // boxShadow: `0 0.05rem 0 ${backgroundColor}`, 
+      outline: `0.01rem solid ${backgroundColor}`,
+      mixBlendMode: "multiply"
+    }
+  }
+
   return (
     <>
-      <pre style={{ ...preStyle, ...bold, paddingLeft: "6px", paddingRight: "6px", paddingTop: "4px", paddingBottom: "4px", borderRadius: "6px", backgroundColor }}>
+      <pre style={{ ...preStyle, ...bold, ...shadowColor, paddingLeft: "6px", paddingRight: "6px", paddingTop: "4px", paddingBottom: "4px", borderRadius: "6px", backgroundColor }}>
         DBG{String(colorScope).padStart(3, "0")}
       </pre>
-      <pre style={{ ...preStyle, ...bold, flex: 1, height: "100%", backgroundColor, marginLeft: "1rem", paddingLeft: "0.5rem", marginRight: "0.5rem", paddingTop: "0px", paddingBottom: "0px" }}>
+      <pre style={{ ...preStyle, ...bold, ...shadowColor, flex: 1, height: "100%", backgroundColor, marginLeft: "1rem", paddingLeft: "0.5rem", marginRight: "0.5rem", paddingTop: "0px", paddingBottom: "0px" }}>
         {text}
       </pre>
     </>

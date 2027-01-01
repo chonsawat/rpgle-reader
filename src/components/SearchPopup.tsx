@@ -283,11 +283,20 @@ const SearchPopup = memo(function SearchPopup({
                 const bold: CSSProperties = { fontWeight: info.marker || isMatch ? "bold" : "normal" };
                 const rowBg = isMatch ? styles.searchMatchRow.backgroundColor : undefined;
 
+                let shadowColor = {}
+                if (rowBg) {
+                  shadowColor = {
+                    outline: `2px solid ${rowBg}`,
+                    mixBlendMode: "multiply"
+                  }
+                }
+
                 return (
                   <div
                     key={item.key}
                     className="popupRow"
                     style={{
+                      ...shadowColor,
                       ...styles.popupRow,
                       position: "absolute",
                       top: 0,

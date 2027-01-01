@@ -35,7 +35,16 @@ function scopeBackground(colorScope: number): string {
   if (colorScope === 0) return "";
   const grey = 255 - ((colorScope % 17) + 1) * 15;
   const blue = 250 - Math.floor(colorScope / 17) * 50;
-  return `rgba(${grey}, ${grey}, ${blue}, 0.6)`;
+  return `rgba(${grey}, ${grey}, ${blue}, 1)`;
+}
+
+function isDarkColor(grey: number, blue: number): boolean {
+  // สูตรคำนวณความสว่าง: (r * 299 + g * 587 + b * 114) / 1000
+  // เนื่องจาก r และ g มีค่าเท่ากับ grey จึงยุบสูตรได้เป็น:
+  const brightness = (grey * 886 + blue * 114) / 1000;
+
+  // ถ้าน้อยกว่า 128 แปลว่าสีมืด -> ควรใช้ตัวหนังสือสีขาว
+  return brightness < 128;
 }
 
 /** ตรวจสอบ prefix ของ operator โดยไม่สนใจตัวอักษรตามหลัง */
