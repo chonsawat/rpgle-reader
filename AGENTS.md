@@ -6,6 +6,7 @@ This file provides guidance to agents when working with code in this repository.
 
 - React 19 (`^19.3.1`) + Vite 8 (`^8.3.4`), TypeScript (`^6.0.3`, `.ts`/`.tsx` with `strict: true`), `"type": "module"` in `package.json`.
   - Virtual scrolling via `@tanstack/react-virtual` (`^3.15.7`).
+  - Keyboard shortcuts via `@tanstack/react-hotkeys` (`^1.1.0`) (`useHotkey`, `useKeyHold`).
   - TypeScript config uses project references: `tsconfig.json` → `tsconfig.app.json` (`src`, `target: ES2022`, `jsx: react-jsx`, `strict: true`, `noEmit: true`) and `tsconfig.node.json` (`vite.config.ts`, `target: ES2023`, `types: ["node"]`, `strict: true`).
   - `src/vite-env.d.ts` provides `/// <reference types="vite/client" />`.
   - Both `package-lock.json` and `pnpm-lock.yaml` (plus `pnpm-workspace.yaml`) exist at the repo root.
@@ -34,12 +35,13 @@ No test framework is configured.
 - `index.html` — loads `/src/main.tsx` (`<title>text-reader</title>`).
 - `src/main.tsx` — mounts `<App />` inside `<StrictMode>` (using `document.getElementById('root')!`) and imports `src/index.css`.
 - `src/index.css` — defines `@keyframes rpgle-spin` for the parsing spinner.
-- `src/App.tsx` — root component owning UI state, Web Worker lifecycle, popup memo, keyboard/scroll effects, and composition of UI components:
-  - Local types: `PopupData`
-  - Top-level helpers: `isEditableTarget`
+- `src/App.tsx` — root component owning UI state, Web Worker lifecycle, popup memo, global hotkeys/scroll lock, and composition of UI components:
+  - Local types: `PopupData`, `AltHeldSyncProps`
+  - Local component: `AltHeldSync` (uses `useKeyHold("Alt")` and calls `viewerRef.current?.setAltHeldAttr(...)` in an effect)
   - State: `parsed` (`ParsedFileData | null`), `fileName`, `error`, `isParsing`, `selectedLine`, `highlightedLine`, `showOutline`, `showDmlFilter`, `showRuler`, `showCallHierarchy`, `showHelper`, `showSearch`, `searchQuery`, `callSearchQuery`, `searchMode`
   - Refs: `viewerRef` (`FileViewerHandle`), `workerRef` (`Worker | null`), `activeJobIdRef` (guards against stale worker responses)
   - Handlers (memoized via `useCallback`): `ensureWorker`, `clearAll`, `toggleLine`, `toggleHighlight`, `jumpToLine`, `closePopup`, `closeHelper`, `openSearch`, `closeSearch`, `toggleHelper`, `toggleRuler`, `toggleDmlFilter`, `toggleOutline`, `toggleCallHierarchy`, `handleFileUpload`
+  - Global hotkeys via `useHotkey`: `Mod+F` (open search, `enabled: hasFile`), `{ default: "H", alternates: ["Shift+H"] }` (toggle helper panel), `Escape` (close popup/search/helper in priority order), `Delete` (clear file, `enabled: hasFile`, `ignoreInputs: true`)
 - `src/utils/parser.ts` — single-pass RPGLE parser and popup block range resolver:
   - Exports: `PopupRange`, `parseRpgle(fileText: string): ParsedFileData`, `getPopupRange(lineInfo, clickedIndex)`
   - Local types/constants: `OperatorKind`, `DML_REGEX`, `EXSR_REGEX`
@@ -65,9 +67,14 @@ No test framework is configured.
   - Subroutine name on `BEGSR`: `safeSubstrRune(text, 11, 10).trim()` (columns 12–21, 1-based)
   - RPGLE operator: `safeSubstrRune(text, 25, 10).trim()` (columns 26–35, 1-based)
   - Factor2 (DML target / `EXSR` callee): `safeSubstrRune(text, 35, 10).trim()` (columns 36–45, 1-based)
-- `POPUP_KEYS` in `src/components/LineRow.tsx` includes Thai keyboard equivalents of `r` / `R`: `new Set(["r", "R", "พ", "ฑ"])`.
+- **Hotkeys:** all keyboard shortcuts use `@tanstack/react-hotkeys` hooks instead of manual `keydown`/`keyup` listeners:
+  - `App` uses `useHotkey("Mod+F", ...)`, `useHotkey({ default: "H", alternates: ["Shift+H"] }, ...)`, `useHotkey("Escape", ...)`, and `useHotkey("Delete", ...)` (with `ignoreInputs: true` for Delete).
+  - `LineRow` registers a per-row `useHotkey` targeted at the row element ref with `POPUP_HOTKEY` (`default: "R"`, alternates `["Shift+R"]`), calling `onToggleLine(index)`.
+  - `ScopePopup` registers `useHotkey` for `SCROLL_HOTKEY` (`default: "S"`, alternates `["Shift+S"]`) to scroll to `highlightedLine`; `preventDefault` is disabled on the registration and called manually only when the target line is found.
+  - `SearchPopup` registers `useHotkey("Escape", onClose, { target: popupRef })` on its dialog element. Targeting the dialog keeps the Escape hotkey from being skipped by the library's ARIA dialog layer handling while focus is inside the popup.
+  - `Alt` held state is tracked via `useKeyHold("Alt")` inside `AltHeldSync` (key-state tracker resets on window blur/visibility change); the effect writes the attribute through `FileViewerHandle.setAltHeldAttr` without re-rendering `App`.
 - **Virtualization:** `FileViewer`, `ScopePopup`, and `SearchPopup` use `@tanstack/react-virtual` (`useVirtualizer`, `overscan: 20`) with the shared `ROW_HEIGHT` (`27` px) constant from `src/styles.ts`. `SearchPopup` also uses variable row heights (`HEADER_ROW_HEIGHT = 26`, `DIVIDER_ROW_HEIGHT = 17`) and `useDeferredValue(query)`.
-- **Imperative viewer handle:** `FileViewer` is wrapped in `forwardRef` and exposes `FileViewerHandle` (`scrollToLine`, `setAltHeldAttr`). `Alt` key state is written directly as a `data-alt-held="true"` attribute on the container DOM node to avoid re-rendering `App` on every Alt press.
+- **Imperative viewer handle:** `FileViewer` is wrapped in `forwardRef` and exposes `FileViewerHandle` (`scrollToLine`, `setAltHeldAttr`). `Alt` key state (from `useKeyHold("Alt")`) is synced via `AltHeldSync` and written directly as a `data-alt-held="true"` attribute on the container DOM node to avoid re-rendering `App` on every Alt press.
 - **Worker job cancellation:** `App` increments `activeJobIdRef.current` on each new upload and on `clearAll()`. Worker responses whose `jobId` does not match `activeJobIdRef.current` are discarded.
 - `styles.outlineItem` specifies individual `borderTop`/`borderRight`/`borderBottom`/`borderLeft: "none"` (instead of `border: "none"`) so active items overriding `borderLeft` don't mix shorthand and longhand CSS properties in React.
 - Clear button uses `onClick` (single click) to call `clearAll()`; pressing `Delete` while a file is loaded also calls `clearAll()`.
@@ -156,13 +163,13 @@ return `rgba(${grey}, ${grey}, ${blue}, 1)`;
 ### Line highlight and Alt cursor
 - **Plain left-click** (`e.button === 0` with no Ctrl/Shift/Alt/Meta modifier) calls `onToggleHighlight(index)`: sets `highlightedLine = index`, or clears it to `null` if the same line is clicked again. Only one line can be highlighted at a time, and highlighting is independent of the scope-block popup.
 - Row hover tooltip (`title`) in `LineRow` displays `Line {index + 1}` (1-based).
-- Pressing/releasing `Alt` (and window `blur`) calls `viewerRef.current?.setAltHeldAttr(true|false)` to toggle `data-alt-held="true"` on the `FileViewer` container DOM element without triggering React state re-renders.
+- Holding/releasing `Alt` (or window `blur`/visibility change) updates `useKeyHold("Alt")`; `AltHeldSync` calls `viewerRef.current?.setAltHeldAttr(...)` to toggle `data-alt-held="true"` on the `FileViewer` container DOM element without re-rendering `App`.
 - `.line-row:hover { cursor: pointer; }` in `src/App.css` sets the hover cursor for line rows.
 
 ### Scope-block popup (`selectedLine` and `getPopupRange`)
 - **Open / toggle triggers** (all call `toggleLine(index)`, toggling `selectedLine` between `{ index }` and `null`):
   - **Alt+Click** on any line row
-  - Pressing `r` / `R` / `พ` / `ฑ` (`POPUP_KEYS` in `LineRow.tsx`) while a line row is focused (`tabIndex={0}`)
+  - Pressing `r` / `R` (`POPUP_HOTKEY` via `useHotkey` in `LineRow.tsx`, including Shift variants) while a line row is focused (`tabIndex={0}`)
   - Clicking a **marker dot** (only when `marker === true`; calls `e.stopPropagation()` so it does not trigger highlight)
 - **Close triggers:** toggling the same line again, pressing **Escape** (priority: `ScopePopup` → `SearchPopup` → `HelperPanel`), clicking the overlay, or clicking the `✕` button.
 - Background scroll is locked (`document.body.style.overflow = "hidden"`) while `selectedLine || showSearch || showHelper` is active.
@@ -175,10 +182,10 @@ return `rgba(${grey}, ${grey}, ${blue}, 1)`;
   - Header: `DBG{pad3(popupBase)} or higher · {N} line(s) | {popupSubRoutine || "Main"}`.
   - Marker dots inside the popup are shown in `MARKER_COLOR` only when `line.colorScope === clicked.colorScope`; other marker dots are transparent.
   - Popup rows also render `<HighlightSelected visible={highlightedLine === line.index} />`.
-  - Pressing `s` / `S` while the popup is open scrolls the popup to the line matching `highlightedLine` (`rowVirtualizer.scrollToIndex(..., { align: "center" })`); ignored when `highlightedLine` is `null`, not present in the popup, or Ctrl/Cmd/Alt is held.
+  - Pressing `s` / `S` while the popup is open (registered via `useHotkey` `SCROLL_HOTKEY`) scrolls the popup to the line matching `highlightedLine` (`rowVirtualizer.scrollToIndex(..., { align: "center" })`); ignored when `highlightedLine` is `null`, not present in the popup, or Ctrl/Cmd/Alt is held. `preventDefault()` is called only when the target line is found.
 
 ### Clear button and Delete shortcut
-Single click (`onClick`) on the Clear button in `FileViewer`'s header, or pressing `Delete` while `hasFile` is true (and focus is not inside an `<input>`, `<textarea>`, or `contentEditable` element), invokes `clearAll()` (see [File upload and `clearAll()`](#file-upload-and-clearall)).
+Single click (`onClick`) on the Clear button in `FileViewer`'s header, or pressing `Delete` while `hasFile` is true (registered via `useHotkey` with `ignoreInputs: true`, so text inputs, textareas, selects, contentEditable, and focused controls keep their own handling), invokes `clearAll()` (see [File upload and `clearAll()`](#file-upload-and-clearall)).
 
 ### FAB group (`FabGroup`)
 Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always visible; the remaining buttons render only when `hasFile` is true. Active buttons apply `styles.fabButtonActive`.
@@ -193,8 +200,8 @@ Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always 
 
 ### Search popup (`SearchPopup`)
 - Controlled by `showSearch`, `searchQuery`, and `mode: SearchMode` (`"all"`, extensible for future filter modes). Uses `useDeferredValue(query)` for responsive typing on large files.
-- **Open triggers:** `Search` button in `FileViewer`'s header (`headerActions`, next to `Clear`), or `Ctrl+F` / `Cmd+F` (calls `e.preventDefault()` when `hasFile` is true).
-- **Close triggers:** pressing **Escape** (when `ScopePopup` is not open), clicking the overlay, or clicking `✕`. Preserves the last `searchQuery` across open/close; resets on `clearAll()`. Search input also has an inline `✕` clear button when `query` is non-empty.
+- **Open triggers:** `Search` button in `FileViewer`'s header (`headerActions`, next to `Clear`), or `Mod+F` via `useHotkey` (Ctrl+F on Windows/Linux, Cmd+F on macOS; enabled only when `hasFile` is true, which also controls `preventDefault`).
+- **Close triggers:** pressing **Escape** (handled by `useHotkey("Escape", onClose, { target: popupRef })` inside `SearchPopup`; App's global Escape still preserves `ScopePopup` → `SearchPopup` → `HelperPanel` priority), clicking the overlay, or clicking `✕`. Preserves the last `searchQuery` across open/close; resets on `clearAll()`. Search input also has an inline `✕` clear button when `query` is non-empty.
 - Background scroll is locked (`document.body.style.overflow = "hidden"`) while `selectedLine || showSearch || showHelper` is active.
 - **Matching & context:** case-insensitive substring search against `lineInfo[i].text`. Each match includes `-2` to `+2` surrounding lines (clamped to file bounds); overlapping or adjacent ranges (`start <= prev.end + 1`) merge into a single contiguous `SearchSnippet`.
 - **Popup header:** shows `Search`, plus `· {totalMatches} match(es) in {snippets.length} snippet(s)` when query is non-empty.
@@ -253,19 +260,21 @@ Fixed at bottom-left (`bottom: "1.5rem"`, `left: "1.5rem"`). **Help** is always 
 ### Helper panel (`HelperPanel`)
 - Controlled by `showHelper` state; modal overlay (`helperOverlay`).
 - Header: `"Keyboard Shortcuts"`.
-- Closed by clicking the overlay, clicking the `✕` button, or pressing **Escape** (lowest priority after `ScopePopup` and `SearchPopup`).
+- Opened/closed by pressing **H** / **Shift+H** (global `useHotkey` in `App`, works regardless of whether a file is loaded), clicking the Help FAB, clicking the overlay, clicking the `✕` button, or pressing **Escape** (lowest priority after `ScopePopup` and `SearchPopup`).
 - Displays a table of keyboard shortcuts:
 
 | Key | Action |
 |---|---|
-| Ctrl + F | Open search popup |
+| Ctrl / Cmd + F | Open search popup |
 | Alt + Click | Open scope-block popup |
 | r / R | Open popup on focused line |
-| พ / ฑ | Open popup (Thai keyboard) |
+| s / S | Scroll popup to highlighted line |
+| h / H | Toggle helper panel |
+| Delete | Clear loaded file |
 | Click marker dot | Open popup on that line |
-| Escape | Close popup / search |
-| Click overlay | Close popup / search |
-| Click ✕ | Close popup / search |
+| Escape | Close popup / search / helper |
+| Click overlay | Close popup / search / helper |
+| Click ✕ | Close popup / search / helper |
 | Click line | Highlight line |
 | Click same line | Remove highlight |
 

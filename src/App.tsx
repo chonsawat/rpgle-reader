@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, RefObject } from "react";
+import { useHotkey, useKeyHold } from "@tanstack/react-hotkeys";
 import { styles } from "./styles";
 import { getPopupRange } from "./utils/parser";
 import type {
@@ -36,10 +37,23 @@ const EMPTY_POPUP: PopupData = {
   maxLineLength: 0,
 };
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+// ---------------------------------------------------------------------------
+// AltHeldSync
+// ---------------------------------------------------------------------------
+
+interface AltHeldSyncProps {
+  viewerRef: RefObject<FileViewerHandle | null>;
+}
+
+/** ติดตามปุ่ม Alt และเขียน data-alt-held ลง DOM โดยไม่ทำให้ App re-render */
+function AltHeldSync({ viewerRef }: AltHeldSyncProps) {
+  const altHeld = useKeyHold("Alt");
+
+  useEffect(() => {
+    viewerRef.current?.setAltHeldAttr(altHeld);
+  }, [altHeld, viewerRef]);
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,52 +169,7 @@ export default function App() {
     setCallSearchQuery("");
   }, []);
 
-  // ---- keyboard / scroll effects ----
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F")) {
-        if (hasFile) {
-          e.preventDefault();
-          setShowSearch(true);
-        }
-        return;
-      }
-      if (e.key === "Escape") {
-        // Priority: ScopePopup → SearchPopup → HelperPanel
-        if (selectedLine) {
-          setSelectedLine(null);
-        } else if (showSearch) {
-          setShowSearch(false);
-        } else if (showHelper) {
-          setShowHelper(false);
-        }
-        return;
-      }
-      if (e.key === "Alt") {
-        viewerRef.current?.setAltHeldAttr(true);
-      }
-      if (e.key === "Delete" && hasFile && !isEditableTarget(e.target)) {
-        clearAll();
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "Alt") {
-        viewerRef.current?.setAltHeldAttr(false);
-      }
-    };
-    const onBlur = () => {
-      viewerRef.current?.setAltHeldAttr(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    window.addEventListener("blur", onBlur);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", onBlur);
-    };
-  }, [hasFile, selectedLine, showSearch, showHelper, clearAll]);
-
+  // ---- scroll lock ----
   useEffect(() => {
     document.body.style.overflow = selectedLine || showSearch || showHelper ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
@@ -228,8 +197,35 @@ export default function App() {
   const closeHelper = useCallback(() => setShowHelper(false), []);
   const openSearch = useCallback(() => setShowSearch(true), []);
   const closeSearch = useCallback(() => setShowSearch(false), []);
-
   const toggleHelper = useCallback(() => setShowHelper((v) => !v), []);
+
+  // ---- hotkeys ----
+  useHotkey("Mod+F", openSearch, { enabled: hasFile });
+
+  useHotkey({ default: "H", alternates: ["Shift+H"] }, toggleHelper);
+
+  useHotkey(
+    "Escape",
+    () => {
+      // Priority: ScopePopup → SearchPopup → HelperPanel
+      if (selectedLine) {
+        closePopup();
+      } else if (showSearch) {
+        closeSearch();
+      } else if (showHelper) {
+        closeHelper();
+      }
+    },
+    { enabled: selectedLine !== null || showSearch || showHelper }
+  );
+
+  useHotkey("Delete", clearAll, {
+    enabled: hasFile,
+    ignoreInputs: true,
+    preventDefault: false,
+    stopPropagation: false,
+  });
+
   const toggleRuler = useCallback(() => setShowRuler((v) => !v), []);
   const toggleDmlFilter = useCallback(() => setShowDmlFilter((v) => !v), []);
   const toggleOutline = useCallback(() => setShowOutline((v) => !v), []);
@@ -320,6 +316,8 @@ export default function App() {
       )}
 
       {showHelper && <HelperPanel onClose={closeHelper} />}
+
+      {hasFile && <AltHeldSync viewerRef={viewerRef} />}
 
       <FabGroup
         hasFile={hasFile}

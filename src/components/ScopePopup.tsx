@@ -1,11 +1,14 @@
-import { memo, useEffect, useRef } from "react";
+import { memo, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { useHotkey } from "@tanstack/react-hotkeys";
 import type { PopupLine } from "../types/rpgle";
 import { MARKER_COLOR, ROW_HEIGHT, styles } from "../styles";
 import SubroutineBar from "./SubroutineBar";
 import MarkerDot from "./MarkerDot";
 import LineContent from "./LineContent";
 import HighlightSelected from "./HighlightSelected";
+
+const SCROLL_HOTKEY = { default: "S", alternates: ["Shift+S"] } as const;
 
 interface ScopePopupProps {
   popupBase: number;
@@ -31,19 +34,18 @@ const ScopePopup = memo(function ScopePopup({
     overscan: 20,
   });
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "s" || e.ctrlKey || e.metaKey || e.altKey) return;
+  useHotkey(
+    SCROLL_HOTKEY,
+    (event) => {
       if (highlightedLine === null) return;
       const targetIndex = popupLines.findIndex((line) => line.index === highlightedLine);
       if (targetIndex >= 0) {
-        e.preventDefault();
+        event.preventDefault();
         rowVirtualizer.scrollToIndex(targetIndex, { align: "center" });
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [highlightedLine, popupLines, rowVirtualizer]);
+    },
+    { preventDefault: false, stopPropagation: false }
+  );
 
   const contentMinWidth = `calc(${Math.max(maxLineLength, 80)}ch + 160px)`;
   const virtualItems = rowVirtualizer.getVirtualItems();
