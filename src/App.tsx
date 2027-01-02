@@ -21,7 +21,6 @@ import FabGroup from "./components/FabGroup";
 import OutlinePanel from "./components/OutlinePanel";
 import DmlPanel from "./components/DmlPanel";
 import CallHierarchyPanel from "./components/CallHierarchyPanel";
-import "./App.css";
 
 const ALLOWED_FILE_REGEX = /(\.txt|\.md|\.json|\.csv|\.log|\.rpgle|\.sqlrpgle)$/i;
 

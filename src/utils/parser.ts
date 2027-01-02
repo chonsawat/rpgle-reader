@@ -45,7 +45,7 @@ export function isDarkColor(grey: number, blue: number): boolean {
   const brightness = (grey * 886 + blue * 114) / 1000;
 
   // ถ้าน้อยกว่า 128 แปลว่าสีมืด -> ควรใช้ตัวหนังสือสีขาว
-  console.log("bright: " + brightness);
+  // console.log("bright: " + brightness);
 
   return brightness < 170;
 }

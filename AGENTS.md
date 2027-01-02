@@ -4,38 +4,44 @@ This file provides guidance to agents when working with code in this repository.
 
 ## Stack
 
-- React 19 (`^19.3.1`) + Vite 8 (`^8.3.4`), TypeScript (`^6.0.3`, `.ts`/`.tsx` with `strict: true`), `"type": "module"` in `package.json`.
+- React 19 (`^19.3.1`) + TanStack Start (`^1.170.3`) + TanStack Router (`^1.172.1`) + Nitro (`^3.0.26123000`, `nitro/vite`) + Vite 8 (`^8.3.4`), TypeScript (`^6.0.3`, `.ts`/`.tsx` with `strict: true`), `"type": "module"` in `package.json`.
   - Virtual scrolling via `@tanstack/react-virtual` (`^3.15.7`).
   - Keyboard shortcuts via `@tanstack/react-hotkeys` (`^1.1.0`) (`useHotkey`, `useKeyHold`).
   - TypeScript config uses project references: `tsconfig.json` → `tsconfig.app.json` (`src`, `target: ES2022`, `jsx: react-jsx`, `strict: true`, `noEmit: true`) and `tsconfig.node.json` (`vite.config.ts`, `target: ES2023`, `types: ["node"]`, `strict: true`).
-  - `src/vite-env.d.ts` provides `/// <reference types="vite/client" />`.
+  - `src/vite-env.d.ts` provides `/// <reference types="vite/client" />` and `/// <reference types="vite-plugin-pwa/client" />`.
   - Both `package-lock.json` and `pnpm-lock.yaml` (plus `pnpm-workspace.yaml`) exist at the repo root.
-- PWA support via `vite-plugin-pwa` (`^2.0.0`) configured in `vite.config.ts`:
-  - `registerType: 'autoUpdate'`, `includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png']` (note: `public/favicon.svg`, `public/icons.svg`, and `public/icons/icon-512.png` exist on disk; `public/icons/icon-192.png` does not).
-  - Workbox `globPatterns: ['**/*.{js,css,html,png,svg}']`
-  - Manifest: `name: 'RPGLE Reader'`, `short_name: 'RPGLEReader'`, `description: 'An RPGLE source code reader'`, `display: 'standalone'`, `start_url: '/'`, `theme_color: '#20305a'`, `background_color: '#ffffff'`, icon `/icons/icon-512.png`
-  - `devOptions: { enabled: true }`
+- SSR + PWA support via TanStack Start (`tanstackStart()`), Nitro (`nitro()`), and `vite-plugin-pwa` (`^2.0.0`, with `workbox-window` `^7.4.1`) configured in `vite.config.ts`:
+  - Plugin order: `tanstackStart()`, `nitro()`, `viteReact()`, `VitePWA(...)` (TanStack Start requires `viteReact()` after `tanstackStart()`).
+  - `resolve: { tsconfigPaths: true }` is enabled in `vite.config.ts`.
+  - `registerType: 'autoUpdate'`, `injectRegister: false` (client-side SW registration runs in `src/routes/__root.tsx` inside `useEffect` via dynamic `import('virtual:pwa-register')`).
+  - `includeAssets: ['favicon.svg', 'icons/icon-512.png']` (`public/favicon.svg`, `public/icons.svg`, and `public/icons/icon-512.png` exist on disk).
+  - Workbox: `globPatterns: ['**/*.{js,css,png,svg,ico,webmanifest}']`, `navigateFallback: null` (SSR has no static `index.html`), plus `NetworkFirst` runtime caching (`pages-cache`, `networkTimeoutSeconds: 3`) for `request.mode === 'navigate'`.
+  - Manifest: `name: 'RPGLE Reader'`, `short_name: 'RPGLEReader'`, `description: 'An RPGLE source code reader'`, `display: 'standalone'`, `start_url: '/'`, `theme_color: '#20305a'`, `background_color: '#ffffff'`, icon `/icons/icon-512.png`.
+  - `devOptions: { enabled: true, type: 'module' }`.
   - `vite.config.ts` also sets `process.env.BROWSER = 'brave'`.
-- ESLint 10 (`eslint.config.js`): ignores `dist/` and `dev-dist/`, checks `**/*.{ts,tsx}` with `js.configs.recommended`, `tseslint.configs.recommended`, `reactHooks.configs.flat.recommended`, `reactRefresh.configs.vite`, `globals.browser`, and `ecmaFeatures: { jsx: true }`. Adds `globals.node` specifically for `vite.config.ts`.
+- ESLint 10 (`eslint.config.js`): ignores `dist/`, `dev-dist/`, `.output/`, `.tanstack/`, and `src/routeTree.gen.ts`; checks `**/*.{ts,tsx}` with `js.configs.recommended`, `tseslint.configs.recommended`, `reactHooks.configs.flat.recommended`, `reactRefresh.configs.vite`, `globals.browser`, and `ecmaFeatures: { jsx: true }`. Disables `react-refresh/only-export-components` for `src/routes/**/*.{ts,tsx}` and adds `globals.node` specifically for `vite.config.ts`.
 
 ## Commands
 
 ```
-npm run dev        # dev server
-npm run build      # typecheck + production build → dist/ (tsc -b && vite build)
-npm run typecheck  # TypeScript check without emit (tsc -b --noEmit)
-npm run lint       # eslint . (TS/TSX)
-npm run preview    # preview production build
+pnpm dev           # TanStack Start + Vite dev server (vite dev)
+pnpm build         # production SSR + client + PWA build → .output/ + typecheck (vite build && tsc -b --noEmit)
+pnpm start         # run production SSR server (node .output/server/index.mjs)
+pnpm typecheck     # TypeScript check without emit (tsc -b --noEmit)
+pnpm lint          # eslint . (TS/TSX)
+pnpm preview       # preview production build (vite preview)
 ```
 
 No test framework is configured.
 
 ## Architecture
 
-- `index.html` — loads `/src/main.tsx` (`<title>text-reader</title>`).
-- `src/main.tsx` — mounts `<App />` inside `<StrictMode>` (using `document.getElementById('root')!`) and imports `src/index.css`.
+- `src/router.tsx` — exports `getRouter()` creating a TanStack Router instance per SSR request/client using the generated `src/routeTree.gen.ts` (`scrollRestoration: true`), plus module augmentation for type-safe routing.
+- `src/routeTree.gen.ts` — auto-generated by TanStack Start Vite plugin (do not edit manually; ignored by ESLint).
+- `src/routes/__root.tsx` — SSR document shell (`<html lang="en">`, `<HeadContent />`, `<Outlet />`, `<Scripts />`), loads `src/index.css?url` and `src/App.css?url` in `head().links`, declares PWA meta/manifest/icon links, and registers the service worker client-side inside `useEffect`.
+- `src/routes/index.tsx` — index route (`/`) rendering `<App />`.
 - `src/index.css` — defines `@keyframes rpgle-spin` for the parsing spinner.
-- `src/App.tsx` — root component owning UI state, Web Worker lifecycle, popup memo, global hotkeys/scroll lock, and composition of UI components:
+- `src/App.tsx` — root application component owning UI state, Web Worker lifecycle, popup memo, global hotkeys/scroll lock, and composition of UI components:
   - Local types: `PopupData`, `AltHeldSyncProps`
   - Local component: `AltHeldSync` (uses `useKeyHold("Alt")` and calls `viewerRef.current?.setAltHeldAttr(...)` in an effect)
   - State: `parsed` (`ParsedFileData | null`), `fileName`, `error`, `isParsing`, `selectedLine`, `highlightedLine`, `showOutline`, `showDmlFilter`, `showRuler`, `showCallHierarchy`, `showHelper`, `showSearch`, `searchQuery`, `callSearchQuery`, `searchMode`

@@ -10,7 +10,11 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+.output
+.tanstack
 *.local
+claude
+.bob
 
 # Editor directories and files
 .vscode/*
